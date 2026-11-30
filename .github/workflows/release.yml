@@ -198,13 +198,7 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          if [[ -n "${SIGNING_CERT_PEM:-}" && -f "${SIGNING_CERT_PEM}" ]]; then
-            sudo security remove-trusted-cert -d "${SIGNING_CERT_PEM}" 2>/dev/null || true
-            rm -f "${SIGNING_CERT_PEM}"
-          fi
           if [[ -n "${SIGNING_KEYCHAIN_PATH:-}" && -f "${SIGNING_KEYCHAIN_PATH}" ]]; then
             security delete-keychain "${SIGNING_KEYCHAIN_PATH}" 2>/dev/null || true
           fi
-          if [[ -n "${SIGNING_CERT_P12:-}" ]]; then
-            rm -f "${SIGNING_CERT_P12}"
-          fi
+          rm -f "${SIGNING_CERT_P12:-}" "${SIGNING_CERT_PEM:-}"
