@@ -94,6 +94,13 @@ final class TranslationSessionAndUITests: XCTestCase {
         super.tearDown()
     }
 
+    @MainActor private func waitUntil(timeout: TimeInterval = 2.0, _ condition: () -> Bool) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     // MARK: - Panel Top-Right Anchor & Clamping
 
     @MainActor func testPanelClampedFrameAnchorsTopRightAndClampsInsideScreen() {
@@ -140,8 +147,10 @@ final class TranslationSessionAndUITests: XCTestCase {
 
         var openedURLs: [URL] = []
         let service = FakeTranslationService()
+        let finished = expectation(description: "dictionary translation completed")
         service.translateHandler = { _, _, _, _, _ in
-            TranslationResult(
+            defer { finished.fulfill() }
+            return TranslationResult(
                 translatedText: "当地的",
                 detectedSourceLanguage: .en,
                 targetLanguage: .zhHans,
@@ -166,7 +175,8 @@ final class TranslationSessionAndUITests: XCTestCase {
         controller.openInputTranslation()
         controller.viewController.setSourceText("Local", focusInput: false)
         controller.startTranslation(text: "Local", source: .auto, target: .auto, engine: .googleWeb)
-        try await Task.sleep(nanoseconds: 50_000_000)
+        await fulfillment(of: [finished], timeout: 2.0)
+        await waitUntil { controller.viewController.currentTranslatedText == "当地的" }
 
         let views = descendants(controller.viewController.view)
         let headline = try XCTUnwrap(views.compactMap { $0 as? NSTextField }.first {
@@ -293,8 +303,7 @@ final class TranslationSessionAndUITests: XCTestCase {
 
         controller.triggerSelectionTranslation()
         await fulfillment(of: [finished], timeout: 2.0)
-        // Allow MainActor continuation after handler return to settle.
-        try await Task.sleep(nanoseconds: 30_000_000)
+        await waitUntil { controller.viewController.currentTranslatedText == "一致性" }
 
         XCTAssertEqual(willPresentCount, 1)
         XCTAssertEqual(controller.viewController.sourceTextView.string, "consistency")
@@ -400,7 +409,10 @@ final class TranslationSessionAndUITests: XCTestCase {
 
         controller.startTranslation(text: "hello", source: .auto, target: .auto, engine: .openAICompatible)
         await fulfillment(of: [failed], timeout: 2.0)
-        try await Task.sleep(nanoseconds: 30_000_000)
+        await waitUntil {
+            if case .failed = controller.viewController.resultState { return true }
+            return false
+        }
 
         if case .failed(_, let missingKey) = controller.viewController.resultState {
             XCTAssertTrue(missingKey)
