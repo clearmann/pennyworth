@@ -86,6 +86,65 @@ final class AppBundleSigningTests: XCTestCase {
         XCTAssertEqual(verification.status, 0, verification.output)
     }
 
+    func testVersionAndUniversalArchsOverrideBundledInfoPlistOnly() throws {
+        let directory = try makeFixture()
+        let universalRelease = directory.appendingPathComponent(".build/apple/Products/Release")
+        let universalResources = universalRelease.appendingPathComponent("Pennyworth_Pennyworth.bundle")
+        try FileManager.default.createDirectory(at: universalResources, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(
+            atPath: "/usr/bin/true",
+            toPath: universalRelease.appendingPathComponent("Pennyworth").path
+        )
+        try Data("universal resource\n".utf8).write(
+            to: universalResources.appendingPathComponent("fixture.txt")
+        )
+
+        let argsLog = directory.appendingPathComponent("swift-args.log")
+        let fakeSwift = """
+        #!/bin/sh
+        printf '%s\\n' "$*" >> "\(argsLog.path)"
+        for arg in "$@"; do
+            if [ "$arg" = "--show-bin-path" ]; then
+                printf '%s\\n' "\(universalRelease.path)"
+                exit 0
+            fi
+        done
+        exit 0
+        """
+        let swiftPath = directory.appendingPathComponent("bin/swift")
+        try Data(fakeSwift.utf8).write(to: swiftPath)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: swiftPath.path)
+
+        let build = try run(
+            "/bin/bash", ["build.sh"], in: directory,
+            environment: [
+                "ARCHS": "arm64 x86_64",
+                "APP_VERSION": "1.2.3",
+                "APP_BUILD": "42",
+            ]
+        )
+        XCTAssertEqual(build.status, 0, build.output)
+
+        let recordedArgs = try String(contentsOf: argsLog, encoding: .utf8)
+        XCTAssertTrue(recordedArgs.contains("build -c release --arch arm64 --arch x86_64"), recordedArgs)
+
+        let bundledPlist = directory.appendingPathComponent("Pennyworth.app/Contents/Info.plist").path
+        let bundledVersion = try run(
+            "/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", bundledPlist], in: directory
+        )
+        XCTAssertEqual(bundledVersion.output.trimmingCharacters(in: .whitespacesAndNewlines), "1.2.3")
+        let bundledBuild = try run(
+            "/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", bundledPlist], in: directory
+        )
+        XCTAssertEqual(bundledBuild.output.trimmingCharacters(in: .whitespacesAndNewlines), "42")
+
+        let sourcePlist = directory.appendingPathComponent("Info.plist").path
+        let sourceVersion = try run(
+            "/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", sourcePlist], in: directory
+        )
+        XCTAssertEqual(sourceVersion.output.trimmingCharacters(in: .whitespacesAndNewlines), "0.1.0")
+    }
+
     private func makeFixture() throws -> URL {
         let manager = FileManager.default
         let directory = manager.temporaryDirectory.appendingPathComponent("PennyworthSigningTests-\(UUID().uuidString)")
@@ -122,7 +181,7 @@ final class AppBundleSigningTests: XCTestCase {
         process.arguments = arguments
         process.currentDirectoryURL = directory
         process.environment = ProcessInfo.processInfo.environment
-            .filter { !["APP_BUNDLE", "CODE_SIGN_IDENTITY"].contains($0.key) }
+            .filter { !["APP_BUNDLE", "CODE_SIGN_IDENTITY", "ARCHS", "APP_VERSION", "APP_BUILD"].contains($0.key) }
             .merging(["PATH": "\(directory.path)/bin:/usr/bin:/bin:/usr/sbin:/sbin"]) { _, new in new }
             .merging(environment) { _, new in new }
         let pipe = Pipe()
