@@ -2,6 +2,19 @@
 import XCTest
 
 final class CalculatorTests: XCTestCase {
+    private var previousLanguage: AppLanguage = .system
+
+    override func setUp() {
+        super.setUp()
+        previousLanguage = AppLocalization.currentLanguage
+        AppLocalization.configure(language: .simplifiedChinese)
+    }
+
+    override func tearDown() {
+        AppLocalization.configure(language: previousLanguage)
+        super.tearDown()
+    }
+
     // MARK: - Basic arithmetic
 
     func testMultiplication() throws {

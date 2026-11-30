@@ -2,6 +2,19 @@ import XCTest
 @testable import Pennyworth
 
 final class ClipboardHistoryModelTests: XCTestCase {
+    private var previousLanguage: AppLanguage = .system
+
+    override func setUp() {
+        super.setUp()
+        previousLanguage = AppLocalization.currentLanguage
+        AppLocalization.configure(language: .simplifiedChinese)
+    }
+
+    override func tearDown() {
+        AppLocalization.configure(language: previousLanguage)
+        super.tearDown()
+    }
+
     @MainActor func testFiltersAndMovesSelectionThroughClipboardHistory() {
         let first = ClipboardItem(content: .text("github issue"), timestamp: Date())
         let second = ClipboardItem(content: .text("meeting notes"), timestamp: Date())

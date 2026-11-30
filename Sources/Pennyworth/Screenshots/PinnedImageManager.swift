@@ -62,8 +62,8 @@ import AppKit
 
     static func cascadingFrame(index: Int, pointSize: CGSize, visibleFrame: CGRect) -> CGRect {
         let offset = CGFloat(max(0, index)) * 24
-        let proposedX = visibleFrame.midX - pointSize.width / 2 + offset
-        let proposedY = visibleFrame.midY - pointSize.height / 2 - offset
+        let proposedX = (visibleFrame.midX - pointSize.width / 2 + offset).rounded()
+        let proposedY = (visibleFrame.midY - pointSize.height / 2 - offset).rounded()
         let maxX = max(visibleFrame.minX, visibleFrame.maxX - pointSize.width)
         let maxY = max(visibleFrame.minY, visibleFrame.maxY - pointSize.height)
         let x = min(max(proposedX, visibleFrame.minX), maxX)

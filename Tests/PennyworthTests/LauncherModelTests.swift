@@ -2,6 +2,19 @@
 import XCTest
 
 final class LauncherModelTests: XCTestCase {
+    private var previousLanguage: AppLanguage = .system
+
+    override func setUp() {
+        super.setUp()
+        previousLanguage = AppLocalization.currentLanguage
+        AppLocalization.configure(language: .simplifiedChinese)
+    }
+
+    override func tearDown() {
+        AppLocalization.configure(language: previousLanguage)
+        super.tearDown()
+    }
+
     @MainActor func testEmptyQueryDoesNotPublishDefaultApplications() throws {
         let name = "LauncherTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

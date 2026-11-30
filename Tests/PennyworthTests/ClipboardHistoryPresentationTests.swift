@@ -3,6 +3,19 @@ import AppKit
 import XCTest
 
 final class ClipboardHistoryPresentationTests: XCTestCase {
+    private var previousLanguage: AppLanguage = .system
+
+    override func setUp() {
+        super.setUp()
+        previousLanguage = AppLocalization.currentLanguage
+        AppLocalization.configure(language: .simplifiedChinese)
+    }
+
+    override func tearDown() {
+        AppLocalization.configure(language: previousLanguage)
+        super.tearDown()
+    }
+
     @MainActor func testSelectedImageShowsThumbnailAndLargePreview() throws {
         _ = NSApplication.shared
         let image = try XCTUnwrap(makeImage())

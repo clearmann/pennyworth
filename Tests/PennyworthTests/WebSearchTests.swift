@@ -133,6 +133,9 @@ final class WebSearchTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let store = SettingsStore(defaults: defaults)
+        let previousLanguage = AppLocalization.currentLanguage
+        AppLocalization.configure(language: .simplifiedChinese)
+        defer { AppLocalization.configure(language: previousLanguage) }
 
         for keyword in ["", "two words", "Google", "open"] {
             let custom = WebSearchDefinition(

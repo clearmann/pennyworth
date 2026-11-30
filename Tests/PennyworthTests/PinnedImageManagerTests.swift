@@ -40,6 +40,19 @@ final class PinnedImageManagerTests: XCTestCase {
         XCTAssertTrue(visibleFrame.contains(clamped))
     }
 
+    @MainActor func testCascadingFrameAlignsOriginToIntegralPointsOnOddVisibleFrame() {
+        let oddVisibleFrame = CGRect(x: 0, y: 0, width: 1024, height: 743)
+        let pointSize = CGSize(width: 64, height: 32)
+
+        let frame = PinnedImageManager.cascadingFrame(index: 0, pointSize: pointSize,
+                                                      visibleFrame: oddVisibleFrame)
+
+        XCTAssertEqual(frame.origin.x, frame.origin.x.rounded())
+        XCTAssertEqual(frame.origin.y, frame.origin.y.rounded())
+        XCTAssertEqual(frame.size, pointSize)
+        XCTAssertTrue(oddVisibleFrame.contains(frame))
+    }
+
     @MainActor func testCloseRemovesOnlyMatchingWindowAndCloseAllReleasesEverything() throws {
         _ = NSApplication.shared
         let manager = PinnedImageManager()
