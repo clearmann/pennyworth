@@ -491,6 +491,7 @@
 "translation.action.retry" = "重试";
 "translation.action.configure_api_key" = "配置 API Key";
 "translation.action.open_in_browser" = "在浏览器打开 Google 翻译";
+"translation.action.open_in_browser_short" = "在浏览器打开";
 "translation.action.toggle_collapse" = "展开或收起译文";
 
 "translation.section.system_dictionary" = "系统词典";
@@ -552,6 +553,8 @@
 "translation.error.missing_api_key" = "尚未配置 API Key。请前往「设置 → 翻译」填写，或切换为 Google 网页引擎。";
 "translation.error.invalid_temperature" = "Temperature 必须在 0.0 到 2.0 之间。";
 "translation.error.system_prompt_too_long" = "自定义系统提示词过长（最多 4,000 个字符）。";
+"translation.error.google_rate_limited" = "Google 翻译请求过于频繁（HTTP 429），可能因当前网络出口 IP 受限。请稍后重试、切换代理节点，或改用大模型引擎 / 在浏览器中打开。";
+"translation.error.rate_limited" = "翻译服务请求过于频繁（HTTP 429），请稍后重试。";
 "translation.error.server_error" = "翻译服务返回 HTTP %d：%@";
 "translation.error.invalid_response" = "翻译服务返回异常响应：%@";
 "translation.error.network_failure" = "网络请求失败：%@";

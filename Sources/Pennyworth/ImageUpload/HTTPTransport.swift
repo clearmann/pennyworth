@@ -38,9 +38,15 @@ protocol ImageHostUploading: Sendable {
 }
 
 enum UploadResponseHelper {
-    static func extractErrorMessage(from data: Data, statusCode: Int) -> String {
+    static func extractErrorMessage(from data: Data, statusCode: Int, contentType: String? = nil) -> String {
+        if let contentType, contentType.lowercased().contains("text/html") {
+            return HTTPURLResponse.localizedString(forStatusCode: statusCode)
+        }
         if let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
            !raw.isEmpty {
+            if isHTMLPayload(raw) {
+                return HTTPURLResponse.localizedString(forStatusCode: statusCode)
+            }
             // Try XML <Message>...</Message> (S3 / OSS / COS)
             if let message = extractXMLTag("Message", from: raw), !message.isEmpty {
                 return message
@@ -57,6 +63,15 @@ enum UploadResponseHelper {
             return String(raw.prefix(200))
         }
         return HTTPURLResponse.localizedString(forStatusCode: statusCode)
+    }
+
+    static func isHTMLPayload(_ text: String) -> Bool {
+        let prefix = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64).lowercased()
+        return prefix.hasPrefix("<!doctype html")
+            || prefix.hasPrefix("<html")
+            || prefix.hasPrefix("<head")
+            || prefix.hasPrefix("<body")
+            || prefix.hasPrefix("<title")
     }
 
     static func hostHeaderValue(for url: URL) -> String {

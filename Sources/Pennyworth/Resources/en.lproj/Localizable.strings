@@ -491,6 +491,7 @@
 "translation.action.retry" = "Retry";
 "translation.action.configure_api_key" = "Configure API Key";
 "translation.action.open_in_browser" = "Open in Google Translate";
+"translation.action.open_in_browser_short" = "Open in Browser";
 "translation.action.toggle_collapse" = "Expand or Collapse Result";
 
 "translation.section.system_dictionary" = "System Dictionary";
@@ -552,6 +553,8 @@
 "translation.error.missing_api_key" = "API Key is not configured. Add it in Settings → Translation, or switch to Google Web.";
 "translation.error.invalid_temperature" = "Temperature must be between 0.0 and 2.0.";
 "translation.error.system_prompt_too_long" = "Custom system prompt is too long (maximum 4,000 characters).";
+"translation.error.google_rate_limited" = "Google Translate is rate-limiting requests (HTTP 429), likely due to your current network/proxy IP. Try again later, switch proxy nodes, use an LLM engine, or open in browser.";
+"translation.error.rate_limited" = "Translation service is rate-limiting requests (HTTP 429). Please try again later.";
 "translation.error.server_error" = "Translation service returned HTTP %d: %@";
 "translation.error.invalid_response" = "Unexpected translation response: %@";
 "translation.error.network_failure" = "Network error: %@";

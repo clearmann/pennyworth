@@ -222,13 +222,13 @@ import AppKit
     }
 
     private func openGoogleTranslateInBrowser(text: String, source: TranslationLanguage, target: TranslationLanguage) {
-        var components = URLComponents(string: "https://translate.google.com/")
-        components?.queryItems = [
-            URLQueryItem(name: "sl", value: source.googleCode),
-            URLQueryItem(name: "tl", value: target.googleCode),
-            URLQueryItem(name: "text", value: text),
-            URLQueryItem(name: "op", value: "translate"),
-        ]
+        var components = URLComponents(string: "\(GoogleWebTranslationProvider.baseURL)/")
+        components?.percentEncodedQuery = GoogleWebTranslationProvider.encodedQueryString(from: [
+            ("sl", source.googleCode),
+            ("tl", target.googleCode),
+            ("text", text),
+            ("op", "translate"),
+        ])
         if let url = components?.url {
             _ = openURL(url)
         }

@@ -74,10 +74,13 @@ final class TranslationProvidersTests: XCTestCase {
         ))
 
         let sentURL = try XCTUnwrap(transport.capturedRequests.first?.url)
+        XCTAssertEqual(sentURL.host, "translate.google.com")
         let items = URLComponents(url: sentURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
         XCTAssertEqual(items.first(where: { $0.name == "sl" })?.value, "auto")
         XCTAssertEqual(items.first(where: { $0.name == "tl" })?.value, "zh-CN")
         XCTAssertEqual(items.first(where: { $0.name == "q" })?.value, "consistency")
+        XCTAssertEqual(items.first(where: { $0.name == "dj" })?.value, "1")
+        XCTAssertEqual(items.first(where: { $0.name == "ie" })?.value, "UTF-8")
 
         XCTAssertEqual(result.translatedText, "一致性")
         XCTAssertEqual(result.phonetic, "kənˈsistənsē")
@@ -85,6 +88,151 @@ final class TranslationProvidersTests: XCTestCase {
         XCTAssertEqual(result.dictionaryParts.count, 1)
         XCTAssertEqual(result.dictionaryParts[0].partOfSpeech, "noun")
         XCTAssertEqual(result.dictionaryParts[0].meanings, ["一致性", "连贯性", "稠度"])
+    }
+
+    func testGoogleWebUsesTranslateGoogleComWithDj1WordVsSentenceSplittingAndPlusEncoding() async throws {
+        let transport = MockHTTPTransport()
+        let sentenceJSON = """
+        {
+          "sentences": [
+            {"trans": "第一句。", "orig": "C++ and vite+aurmise.", "backend": 1},
+            {"trans": "第二句。", "orig": "Second sentence.", "backend": 1}
+          ],
+          "src": "en",
+          "ld_result": {
+            "extended_srclangs": ["en"]
+          }
+        }
+        """
+        transport.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(sentenceJSON.utf8), response)
+        }
+
+        let provider = GoogleWebTranslationProvider(transport: transport)
+        let sentenceResult = try await provider.translate(TranslationRequest(
+            text: "C++ and vite+aurmise",
+            sourceLanguage: .auto,
+            targetLanguage: .zhHans,
+            isWordLookup: false
+        ))
+
+        let sentenceRequest = try XCTUnwrap(transport.capturedRequests.last)
+        let sentenceURL = try XCTUnwrap(sentenceRequest.url)
+        XCTAssertEqual(sentenceURL.host, "translate.google.com")
+        XCTAssertEqual(sentenceURL.path, "/translate_a/single")
+        XCTAssertTrue(sentenceURL.absoluteString.contains("C%2B%2B"))
+        XCTAssertTrue(sentenceURL.absoluteString.contains("vite%2Baurmise"))
+
+        let sentenceItems = URLComponents(url: sentenceURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let sentenceDTValues = sentenceItems.filter { $0.name == "dt" }.compactMap(\.value)
+        XCTAssertEqual(sentenceDTValues, ["t"])
+        XCTAssertEqual(sentenceItems.first(where: { $0.name == "client" })?.value, "gtx")
+        XCTAssertEqual(sentenceItems.first(where: { $0.name == "dj" })?.value, "1")
+        XCTAssertEqual(sentenceItems.first(where: { $0.name == "ie" })?.value, "UTF-8")
+        XCTAssertEqual(sentenceResult.translatedText, "第一句。第二句。")
+        XCTAssertEqual(sentenceResult.detectedSourceLanguage, .en)
+
+        let wordJSON = """
+        {
+          "sentences": [
+            {"trans": "一致", "orig": "一致性", "backend": 1},
+            {"translit": "Yīzhì", "src_translit": "kənˈsistənsē"}
+          ],
+          "dict": [
+            {"pos": "noun", "terms": ["一致性", "連貫性"]}
+          ],
+          "src": "zh-CN",
+          "ld_result": {
+            "extended_srclangs": ["zh-TW"]
+          }
+        }
+        """
+        transport.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(wordJSON.utf8), response)
+        }
+
+        let wordResult = try await provider.translate(TranslationRequest(
+            text: "consistency",
+            sourceLanguage: .auto,
+            targetLanguage: .en,
+            isWordLookup: true
+        ))
+
+        let wordURL = try XCTUnwrap(transport.capturedRequests.last?.url)
+        let wordItems = URLComponents(url: wordURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let wordDTValues = wordItems.filter { $0.name == "dt" }.compactMap(\.value)
+        XCTAssertEqual(wordDTValues, ["t", "bd", "rm"])
+        XCTAssertEqual(wordResult.translatedText, "一致")
+        XCTAssertEqual(wordResult.phonetic, "kənˈsistənsē")
+        XCTAssertEqual(wordResult.detectedSourceLanguage, .zhHant)
+        XCTAssertEqual(wordResult.dictionaryParts.count, 1)
+        XCTAssertEqual(wordResult.dictionaryParts[0].partOfSpeech, "noun")
+        XCTAssertEqual(wordResult.dictionaryParts[0].meanings, ["一致性", "連貫性"])
+    }
+
+    func testGoogleWebHandles429RateLimitAndSanitizesHTMLErrors() async throws {
+        let transport = MockHTTPTransport()
+        let googleSorryHTML = """
+        <html><head><meta http-equiv="content-type" content="text/html; charset=utf-8"/><title>Sorry...</title><style> body { font-family: verdana, arial, sans-serif; background-color: #fff; color: #000; }</style></head><body>Our systems have detected unusual traffic.</body></html>
+        """
+        transport.handler = { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 429,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "text/html; charset=utf-8"]
+            )!
+            return (Data(googleSorryHTML.utf8), response)
+        }
+
+        let provider = GoogleWebTranslationProvider(transport: transport)
+        do {
+            _ = try await provider.translate(TranslationRequest(text: "hi", sourceLanguage: .en, targetLanguage: .zhHans))
+            XCTFail("Expected rateLimited error")
+        } catch let error as TranslationError {
+            XCTAssertEqual(error, .rateLimited(engine: .googleWeb))
+            let description = error.localizedDescription
+            XCTAssertTrue(description.contains("429"))
+            XCTAssertFalse(description.lowercased().contains("<html"))
+            XCTAssertFalse(description.contains("Sorry..."))
+        }
+
+        let proxy503HTML = "<!DOCTYPE html><html><body><h1>503 Service Unavailable</h1></body></html>"
+        transport.handler = { request in
+            let response = HTTPURLResponse(
+                url: request.url!,
+                statusCode: 503,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "text/html; charset=utf-8"]
+            )!
+            return (Data(proxy503HTML.utf8), response)
+        }
+        do {
+            _ = try await provider.translate(TranslationRequest(text: "hi", sourceLanguage: .en, targetLanguage: .zhHans))
+            XCTFail("Expected serverError")
+        } catch let error as TranslationError {
+            if case .serverError(let code, let message) = error {
+                XCTAssertEqual(code, 503)
+                XCTAssertFalse(message.lowercased().contains("<html"))
+                XCTAssertFalse(message.lowercased().contains("<!doctype"))
+                XCTAssertFalse(message.isEmpty)
+            } else {
+                XCTFail("Expected .serverError(503, ...), got \(error)")
+            }
+        }
+
+        transport.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 500, httpVersion: nil, headerFields: nil)!
+            return (Data("{\"error\":\"Backend failure\"}".utf8), response)
+        }
+        do {
+            _ = try await provider.translate(TranslationRequest(text: "hi", sourceLanguage: .en, targetLanguage: .zhHans))
+            XCTFail("Expected serverError")
+        } catch let error as TranslationError {
+            XCTAssertEqual(error, .serverError(statusCode: 500, message: "Backend failure"))
+        }
     }
 
     func testGoogleWebJoinsMultipleSentencesAndReportsHTTPErrors() async throws {
@@ -117,9 +265,9 @@ final class TranslationProvidersTests: XCTestCase {
         }
         do {
             _ = try await provider.translate(TranslationRequest(text: "hi", sourceLanguage: .en, targetLanguage: .zhHans))
-            XCTFail("Expected serverError")
+            XCTFail("Expected rateLimited error")
         } catch let error as TranslationError {
-            XCTAssertEqual(error, .serverError(statusCode: 429, message: "Rate limit exceeded"))
+            XCTAssertEqual(error, .rateLimited(engine: .googleWeb))
         }
     }
 
@@ -291,8 +439,8 @@ final class TranslationProvidersTests: XCTestCase {
         http.handler = { request in
             let urlStr = request.url?.absoluteString ?? ""
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            if urlStr.contains("translate.googleapis.com") {
-                return (Data("[[[\"缓存\",\"cache\",null,null,1]],null,\"en\"]".utf8), response)
+            if urlStr.contains("translate.google.com") {
+                return (Data("{\"sentences\":[{\"trans\":\"缓存\",\"orig\":\"cache\"}],\"src\":\"en\"}".utf8), response)
             }
             return (Data("{\"choices\":[{\"message\":{\"content\":\"你好\"}}]}".utf8), response)
         }

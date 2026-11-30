@@ -421,6 +421,72 @@ final class TranslationSessionAndUITests: XCTestCase {
         }
     }
 
+    @MainActor func testGoogleRateLimitShowsCleanMessageAndBrowserFallbackButton() async throws {
+        _ = NSApplication.shared
+        let service = FakeTranslationService()
+        let rateLimited = expectation(description: "google rate limit error")
+        service.translateHandler = { _, _, _, _, _ in
+            defer { rateLimited.fulfill() }
+            throw TranslationError.rateLimited(engine: .googleWeb)
+        }
+
+        var openedURLs: [URL] = []
+        let controller = TranslationSessionController(
+            settingsProvider: { TranslationSettings(engine: .googleWeb) },
+            capturer: FakeSelectionCapturer(),
+            service: service,
+            speaker: FakeSpeaker(),
+            pasteboard: pasteboard,
+            openURL: { url in
+                openedURLs.append(url)
+                return true
+            }
+        )
+        controller.panel.animationBehavior = .none
+        defer { controller.hidePanel(restoreFocus: false) }
+
+        controller.openInputTranslation()
+        controller.viewController.setSourceText("C++ vite+aurmise", focusInput: false)
+        controller.startTranslation(text: "C++ vite+aurmise", source: .auto, target: .auto, engine: .googleWeb)
+        await fulfillment(of: [rateLimited], timeout: 2.0)
+        await waitUntil {
+            if case .failed = controller.viewController.resultState { return true }
+            return false
+        }
+
+        let displayedError = controller.viewController.resultTextView.string
+        XCTAssertTrue(displayedError.contains("429"))
+        XCTAssertFalse(displayedError.lowercased().contains("<html"))
+
+        let views = descendants(controller.viewController.view)
+        let browserFallback = try XCTUnwrap(views.compactMap { $0 as? NSButton }.first {
+            $0.accessibilityIdentifier() == "translation.error.open_in_browser"
+        })
+        XCTAssertFalse(browserFallback.isHidden)
+        browserFallback.performClick(nil)
+
+        XCTAssertEqual(openedURLs.count, 1)
+        let openedURL = try XCTUnwrap(openedURLs.first)
+        XCTAssertEqual(openedURL.host, "translate.google.com")
+        XCTAssertTrue(openedURL.absoluteString.contains("C%2B%2B"))
+        XCTAssertTrue(openedURL.absoluteString.contains("vite%2Baurmise"))
+
+        // Switching to OpenAI missingAPIKey error hides the Google browser fallback button
+        let openAIFailed = expectation(description: "openai missing key error")
+        service.translateHandler = { _, _, _, _, _ in
+            defer { openAIFailed.fulfill() }
+            throw TranslationError.missingAPIKey
+        }
+        controller.viewController.applySettings(TranslationSettings(engine: .openAICompatible))
+        controller.startTranslation(text: "hello", source: .auto, target: .auto, engine: .openAICompatible)
+        await fulfillment(of: [openAIFailed], timeout: 2.0)
+        await waitUntil {
+            if case .failed(_, let missingKey) = controller.viewController.resultState { return missingKey }
+            return false
+        }
+        XCTAssertTrue(browserFallback.isHidden)
+    }
+
     // MARK: - Settings UI Integration
 
     @MainActor func testTranslationSettingsPagePersistsPreferencesKeychainAndTestsConnection() async throws {

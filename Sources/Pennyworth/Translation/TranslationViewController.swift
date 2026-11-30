@@ -135,6 +135,7 @@ import AppKit
     private let dictPartsLabel = NSTextField(wrappingLabelWithString: "")
     private let errorActionRow = NSStackView()
     private let retryButton = NSButton()
+    private let openInBrowserErrorButton = NSButton()
     private let openAPIKeySettingsButton = NSButton()
     private let resultActionRow = NSStackView()
     private let resultSpeakButton = TranslationIconButton(
@@ -476,6 +477,13 @@ import AppKit
         retryButton.target = self
         retryButton.action = #selector(retryTranslationClicked)
 
+        openInBrowserErrorButton.title = L10n.tr("translation.action.open_in_browser_short")
+        openInBrowserErrorButton.bezelStyle = .rounded
+        openInBrowserErrorButton.controlSize = .small
+        openInBrowserErrorButton.target = self
+        openInBrowserErrorButton.action = #selector(openBrowserClicked)
+        openInBrowserErrorButton.setAccessibilityIdentifier("translation.error.open_in_browser")
+
         openAPIKeySettingsButton.title = L10n.tr("translation.action.configure_api_key")
         openAPIKeySettingsButton.bezelStyle = .rounded
         openAPIKeySettingsButton.controlSize = .small
@@ -487,6 +495,7 @@ import AppKit
         errorActionRow.alignment = .centerY
         errorActionRow.spacing = 8
         errorActionRow.addArrangedSubview(retryButton)
+        errorActionRow.addArrangedSubview(openInBrowserErrorButton)
         errorActionRow.addArrangedSubview(openAPIKeySettingsButton)
         errorActionRow.isHidden = true
 
@@ -854,6 +863,7 @@ import AppKit
             resultActionRow.isHidden = true
             resultTextView.textColor = .systemRed
             resultTextView.string = message
+            openInBrowserErrorButton.isHidden = (selectedEngine != .googleWeb)
             openAPIKeySettingsButton.isHidden = !missingAPIKey
             errorActionRow.isHidden = false
         }

@@ -418,6 +418,7 @@ enum TranslationError: LocalizedError, Equatable, Sendable {
     case missingAPIKey
     case invalidTemperature
     case systemPromptTooLong
+    case rateLimited(engine: TranslationEngineKind)
     case serverError(statusCode: Int, message: String)
     case invalidResponse(String)
     case networkFailure(String)
@@ -441,6 +442,13 @@ enum TranslationError: LocalizedError, Equatable, Sendable {
             return L10n.tr("translation.error.invalid_temperature")
         case .systemPromptTooLong:
             return L10n.tr("translation.error.system_prompt_too_long")
+        case .rateLimited(let engine):
+            switch engine {
+            case .googleWeb:
+                return L10n.tr("translation.error.google_rate_limited")
+            case .openAICompatible:
+                return L10n.tr("translation.error.rate_limited")
+            }
         case .serverError(let code, let message):
             return L10n.format("translation.error.server_error", code, message)
         case .invalidResponse(let detail):
