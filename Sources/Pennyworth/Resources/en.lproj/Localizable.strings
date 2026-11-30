@@ -437,6 +437,127 @@
 "image_upload.error.keychain_failure" = "Keychain operation failed (status %d).";
 "image_upload.error.hotkey_registration_failed" = "Could not register the upload hotkey %@. Another app may own this combination; choose a different one in Settings.";
 
+"menu.translate_selection" = "Translate Selection";
+"menu.translate_selection_hotkey" = "Translate Selection (%@)";
+"menu.translate_selection_hotkey_not_set" = "Translate Selection (hotkey not set)";
+"menu.translate_selection_hotkey_unavailable" = "Translate Selection (hotkey unavailable; open Settings)";
+"menu.translate_input" = "Open Translation Window";
+
+"settings.page.translation" = "Translation";
+"settings.translation.description" = "Press a global hotkey to translate selected text in a Bob-style floating panel, with keyless fallback and OpenAI-compatible streaming.";
+"settings.warning.translation_hotkey_disabled" = "Default translation hotkey conflicted with an existing binding and was disabled. Configure one in Settings → Translation.";
+
+"translation.window_title" = "Pennyworth Translation";
+"translation.lang.auto" = "Auto Detect";
+"translation.lang.zh-Hans" = "Simplified Chinese";
+"translation.lang.zh-Hant" = "Traditional Chinese";
+"translation.lang.en" = "English";
+"translation.lang.ja" = "Japanese";
+"translation.lang.ko" = "Korean";
+"translation.lang.fr" = "French";
+"translation.lang.de" = "German";
+"translation.lang.es" = "Spanish";
+"translation.lang.ru" = "Russian";
+"translation.lang.auto_detected" = "Auto (%@)";
+"translation.lang.auto_target" = "Auto → %@";
+"translation.lang.auto_select" = "Auto Select";
+"translation.lang.source_accessibility" = "Source Language";
+"translation.lang.target_accessibility" = "Target Language";
+"translation.detected_prefix" = "Detected";
+
+"translation.engine.googleWeb" = "Google Web (Keyless)";
+"translation.engine.openAICompatible" = "OpenAI-Compatible LLM";
+"translation.engine.short.googleWeb" = "Google";
+"translation.engine.short.openAICompatible" = "LLM";
+"translation.engine.card_google" = "Google Translate";
+"translation.engine.card_llm" = "LLM · %@";
+
+"translation.input.placeholder" = "Type or paste text to translate (↵ Translate, ⇧↵ New line)…";
+"translation.input.accessibility" = "Source text";
+"translation.result.accessibility" = "Translation result";
+"translation.result.idle" = "Select text anywhere and press the shortcut, or type above to translate.";
+"translation.result.translating" = "Translating…";
+
+"translation.action.pin" = "Pin Window on Top";
+"translation.action.close" = "Close";
+"translation.action.clear" = "Clear Source Text";
+"translation.action.speak_source" = "Speak Source Text";
+"translation.action.copy_source" = "Copy Source Text";
+"translation.action.translate" = "Translate";
+"translation.action.swap_languages" = "Swap Languages";
+"translation.action.stop" = "Stop Translation";
+"translation.action.speak_target" = "Speak Translation";
+"translation.action.copy_target" = "Copy Translation";
+"translation.action.retry" = "Retry";
+"translation.action.configure_api_key" = "Configure API Key";
+"translation.action.open_in_browser" = "Open in Google Translate";
+"translation.action.toggle_collapse" = "Expand or Collapse Result";
+
+"translation.section.system_dictionary" = "System Dictionary";
+"translation.section.system_dictionary_term" = "System Dictionary · %@";
+"translation.footer.hint" = "↵ Translate · ⇧↵ New Line · ⌘⇧C Copy Result · Esc Close";
+
+"translation.permission.banner" = "Grant Accessibility access in System Settings to automatically capture selected text.";
+"translation.permission.open_settings" = "Open Settings";
+"translation.permission.status.granted" = "Accessibility granted — selection capture is ready.";
+"translation.permission.status.not_granted" = "Accessibility not granted — required for capturing selected text from other apps.";
+
+"translation.section.trigger" = "Hotkey & Accessibility";
+"translation.section.preferences" = "Translation Preferences";
+"translation.section.llm" = "OpenAI-Compatible API (LLM)";
+
+"translation.settings.hotkey" = "Translate Selection Hotkey";
+"translation.settings.hotkey_subtitle" = "Translate selected text immediately, or open an empty input window when nothing is selected";
+"translation.settings.engine" = "Default Engine";
+"translation.settings.engine_subtitle" = "You can also switch engines directly inside the floating translation window";
+"translation.settings.primary_language" = "Primary Language";
+"translation.settings.primary_language_subtitle" = "Foreign languages automatically translate into this language";
+"translation.settings.secondary_language" = "Secondary Language";
+"translation.settings.secondary_language_subtitle" = "Primary language text automatically translates into this language";
+"translation.settings.system_dictionary" = "Show System Dictionary for Words";
+"translation.settings.system_dictionary_subtitle" = "Display offline macOS Dictionary definitions alongside translations for single words";
+"translation.settings.remember_position" = "Remember Window Position";
+"translation.settings.remember_position_subtitle" = "When off, the translation panel always opens in the top-right corner of the screen";
+
+"translation.field.base_url" = "API Base URL";
+"translation.field.base_url_subtitle" = "Supports OpenAI, DeepSeek, Ollama, or any compatible proxy";
+"translation.field.api_key" = "API Key";
+"translation.field.api_key_subtitle" = "Stored securely in macOS Keychain; optional for localhost endpoints";
+"translation.field.model" = "Model";
+"translation.field.model_subtitle" = "e.g. gpt-4o-mini, deepseek-chat, qwen2.5:7b";
+"translation.field.streaming" = "Streaming Output (SSE)";
+"translation.field.streaming_subtitle" = "Display LLM translations token by token as they arrive";
+"translation.field.temperature" = "Temperature";
+"translation.field.temperature_subtitle" = "Lower values produce more consistent, faithful translations";
+"translation.field.system_prompt" = "Custom System Prompt";
+"translation.field.system_prompt_subtitle" = "Optional; supports {source_lang} and {target_lang} placeholders";
+
+"translation.placeholder.api_key" = "sk-… (stored in Keychain)";
+"translation.placeholder.api_key_saved" = "Saved in Keychain (leave blank to keep)";
+"translation.placeholder.system_prompt" = "Leave empty to use built-in translator prompt";
+
+"translation.settings.save_llm" = "Save API Settings";
+"translation.settings.test_connection" = "Test Connection";
+"translation.settings.llm_saved" = "OpenAI-compatible API settings saved.";
+"translation.settings.api_key_cleared" = "Saved API key removed from Keychain.";
+"translation.settings.testing" = "Testing connection…";
+"translation.settings.test_succeeded" = "Connected (%d ms) · Sample output: %@";
+"translation.settings.llm_note" = "API keys never leave macOS Keychain except in Authorization headers to your configured endpoint.";
+
+"translation.error.empty_text" = "Enter text to translate.";
+"translation.error.text_too_long" = "Text is too long (maximum %d characters).";
+"translation.error.invalid_language_pair" = "Primary and secondary languages must be two different specific languages.";
+"translation.error.invalid_endpoint" = "Invalid API endpoint URL: %@. Include http:// or https://.";
+"translation.error.missing_model" = "Model name cannot be empty.";
+"translation.error.missing_api_key" = "API Key is not configured. Add it in Settings → Translation, or switch to Google Web.";
+"translation.error.invalid_temperature" = "Temperature must be between 0.0 and 2.0.";
+"translation.error.system_prompt_too_long" = "Custom system prompt is too long (maximum 4,000 characters).";
+"translation.error.server_error" = "Translation service returned HTTP %d: %@";
+"translation.error.invalid_response" = "Unexpected translation response: %@";
+"translation.error.network_failure" = "Network error: %@";
+"translation.error.keychain_failure" = "Keychain operation failed (status %d).";
+"translation.error.hotkey_registration_failed" = "Could not register the translation hotkey %@. Another app may own this combination; choose a different one in Settings.";
+
 "settings.group.basics" = "General";
 "settings.group.search" = "Search & Launcher";
 "settings.group.tools" = "Utilities";

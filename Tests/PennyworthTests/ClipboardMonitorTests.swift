@@ -147,4 +147,52 @@ final class ClipboardMonitorTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(item!.timestamp, before)
         XCTAssertLessThanOrEqual(item!.timestamp, after)
     }
+
+    // MARK: - Suspend / Resume防污染
+
+    func testSuspendPreventsRecordingTransientSyntheticCopyChanges() {
+        let pb = pasteboard
+        pb.clearContents()
+        pb.setString("original", forType: .string)
+        _ = monitor.checkPasteboard()
+
+        monitor.suspend()
+        XCTAssertTrue(monitor.isSuspended)
+        pb.clearContents()
+        pb.setString("transient selection", forType: .string)
+        XCTAssertNil(monitor.checkPasteboard(), "暂停期间不应记录临时写入")
+
+        // 模拟恢复原剪贴板后 resume
+        pb.clearContents()
+        pb.setString("original", forType: .string)
+        monitor.resume()
+        XCTAssertFalse(monitor.isSuspended)
+        XCTAssertNil(monitor.checkPasteboard(), "恢复后应将暂停期间的 changeCount 标记为已读")
+
+        // 后续正常复制仍能被检测
+        pb.clearContents()
+        pb.setString("real new copy", forType: .string)
+        let item = monitor.checkPasteboard()
+        if case .text(let value) = item?.content {
+            XCTAssertEqual(value, "real new copy")
+        } else {
+            XCTFail("恢复后应正常捕获新复制的内容")
+        }
+    }
+
+    func testNestedSuspendRequiresMatchingResumeCalls() {
+        let pb = pasteboard
+        monitor.suspend()
+        monitor.suspend()
+        monitor.resume()
+        XCTAssertTrue(monitor.isSuspended)
+
+        pb.clearContents()
+        pb.setString("still ignored", forType: .string)
+        XCTAssertNil(monitor.checkPasteboard())
+
+        monitor.resume()
+        XCTAssertFalse(monitor.isSuspended)
+        XCTAssertNil(monitor.checkPasteboard())
+    }
 }

@@ -15,6 +15,7 @@ extension SettingsWindowController {
         buildScreenshotsPage()
         buildMousePage()
         buildImageUploadPage()
+        buildTranslationPage()
     }
 
     private func buildGeneralPage() {
@@ -303,6 +304,14 @@ extension SettingsWindowController {
             L10n.tr("settings.page.image_upload"),
             description: L10n.tr("settings.image_upload.description"),
             sections: [imageUploadSettings]
+        )
+    }
+
+    private func buildTranslationPage() {
+        addPage(
+            L10n.tr("settings.page.translation"),
+            description: L10n.tr("settings.translation.description"),
+            sections: [translationSettings]
         )
     }
 

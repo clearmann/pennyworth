@@ -10,10 +10,30 @@ final class ClipboardMonitor {
 
     private let pasteboard: NSPasteboard
     private var lastChangeCount: Int
+    private var suspensionDepth = 0
 
     init(pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
         lastChangeCount = pasteboard.changeCount
+    }
+
+    var isSuspended: Bool {
+        suspensionDepth > 0
+    }
+
+    /// Temporarily pauses pasteboard change capture (e.g. during synthetic Cmd+C selection copy)
+    /// so intermediate writes never leak into clipboard history.
+    func suspend() {
+        suspensionDepth += 1
+    }
+
+    /// Resumes pasteboard monitoring and marks any changes made while suspended as already seen.
+    func resume() {
+        guard suspensionDepth > 0 else { return }
+        suspensionDepth -= 1
+        if suspensionDepth == 0 {
+            lastChangeCount = pasteboard.changeCount
+        }
     }
 
     func markCurrentChangeAsSeen() {
@@ -21,6 +41,7 @@ final class ClipboardMonitor {
     }
 
     func checkPasteboard() -> ClipboardItem? {
+        guard suspensionDepth == 0 else { return nil }
         guard pasteboard.changeCount != lastChangeCount else { return nil }
         lastChangeCount = pasteboard.changeCount
         guard Set(pasteboard.types ?? []).isDisjoint(with: Self.concealedTypes) else { return nil }

@@ -22,6 +22,7 @@ import AppKit
             ("screenshots", "camera.viewfinder"),
             ("mouse", "computermouse"),
             ("image_upload", "icloud.and.arrow.up"),
+            ("translation", "character.book.closed"),
         ]),
     ]
 
@@ -41,6 +42,7 @@ import AppKit
     private let uploadHistoryProvider: () -> [UploadHistoryItem]
     private let onCopyUploadHistory: (UploadHistoryItem) -> Void
     private let onClearUploadHistory: () -> Void
+    private let onTestTranslationConnection: ((OpenAITranslationConfig, String?) async throws -> (output: String, latencyMs: Int))?
     private let apply: (LauncherSettings) throws -> Void
 
     private var activeSettings: LauncherSettings
@@ -59,6 +61,7 @@ import AppKit
     let bookmarksSettings = BookmarksSettingsView()
     let mouseScrollSettings = MouseScrollSettingsView()
     let imageUploadSettings: ImageUploadSettingsView
+    let translationSettings: TranslationSettingsView
 
     private let statusBanner = SettingsStatusBanner()
     private let scrollView = NSScrollView()
@@ -80,6 +83,8 @@ import AppKit
          uploadHistoryProvider: @escaping () -> [UploadHistoryItem] = { [] },
          onCopyUploadHistory: @escaping (UploadHistoryItem) -> Void = { _ in },
          onClearUploadHistory: @escaping () -> Void = {},
+         translationSecretStore: TranslationSecretStoring = KeychainTranslationSecretStore(),
+         onTestTranslationConnection: ((OpenAITranslationConfig, String?) async throws -> (output: String, latencyMs: Int))? = nil,
          apply: @escaping (LauncherSettings) throws -> Void) {
         self.store = store
         self.usage = usage
@@ -93,7 +98,9 @@ import AppKit
         self.uploadHistoryProvider = uploadHistoryProvider
         self.onCopyUploadHistory = onCopyUploadHistory
         self.onClearUploadHistory = onClearUploadHistory
+        self.onTestTranslationConnection = onTestTranslationConnection
         self.imageUploadSettings = ImageUploadSettingsView(secretStore: imageUploadSecretStore)
+        self.translationSettings = TranslationSettingsView(secretStore: translationSecretStore)
         self.apply = apply
         self.activeSettings = store.settings
 
@@ -133,6 +140,7 @@ import AppKit
     func reloadMouseStatus() {
         let state = mousePermissionProvider()
         mouseScrollSettings.updatePermissionStatus(state.0, isTrusted: state.1)
+        translationSettings.updateAccessibilityStatus(isTrusted: state.1)
     }
 
     func reloadImageUploadHistory() {
@@ -156,6 +164,7 @@ import AppKit
         let mouseState = mousePermissionProvider()
         mouseScrollSettings.reload(value.mouseScroll, status: mouseState.0, isTrusted: mouseState.1)
         imageUploadSettings.reload(value.imageUpload, history: uploadHistoryProvider())
+        translationSettings.reload(value.translation, isAccessibilityTrusted: mouseState.1)
 
         if let warning = store.warning {
             statusBanner.show(warning, level: .warning)
@@ -318,6 +327,7 @@ import AppKit
         screenshotHotKeyRecorder.onRecordingStateChanged = setHotKeySuspended
         appShortcutsSettings.onRecordingStateChanged = setHotKeySuspended
         imageUploadSettings.onRecordingStateChanged = setHotKeySuspended
+        translationSettings.onRecordingStateChanged = setHotKeySuspended
 
         hotKeyRecorder.onChange = { [weak self] binding in
             guard let self, let binding else { return }
@@ -442,6 +452,31 @@ import AppKit
             self?.onClearUploadHistory()
             self?.reloadImageUploadHistory()
         }
+
+        translationSettings.onRequestAccessibilityPermission = { [weak self] in
+            self?.onRequestMousePermission()
+            self?.reloadMouseStatus()
+        }
+        translationSettings.onOpenAccessibilitySettings = { [weak self] in
+            guard let self else { return false }
+            let opened = self.onOpenMouseAccessibilitySettings()
+            if !opened {
+                self.statusBanner.show(L10n.tr("mouse.permission.settings_failed"), level: .error)
+            }
+            return opened
+        }
+        translationSettings.onRefreshAccessibilityPermission = { [weak self] in
+            self?.onRefreshMousePermission()
+            self?.reloadMouseStatus()
+        }
+        translationSettings.onCommitSettings = { [weak self] updated, afterApply in
+            guard let self else { return .success(()) }
+            return self.commitSettings(
+                { $0.updating(translation: updated) },
+                afterApply: afterApply
+            )
+        }
+        translationSettings.onTestOpenAIConnection = onTestTranslationConnection
     }
 
     // MARK: - Instant-Apply Commit Pipeline
@@ -652,7 +687,8 @@ private extension LauncherSettings {
         screenshotHotKey: HotKeyPreset?? = nil,
         appShortcuts: [AppShortcut]? = nil,
         mouseScroll: MouseScrollSettings? = nil,
-        imageUpload: ImageUploadSettings? = nil
+        imageUpload: ImageUploadSettings? = nil,
+        translation: TranslationSettings? = nil
     ) -> LauncherSettings {
         LauncherSettings(
             hotKey: hotKey ?? self.hotKey,
@@ -666,7 +702,8 @@ private extension LauncherSettings {
             screenshotHotKey: screenshotHotKey ?? self.screenshotHotKey,
             appShortcuts: appShortcuts ?? self.appShortcuts,
             mouseScroll: mouseScroll ?? self.mouseScroll,
-            imageUpload: imageUpload ?? self.imageUpload
+            imageUpload: imageUpload ?? self.imageUpload,
+            translation: translation ?? self.translation
         )
     }
 }

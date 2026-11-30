@@ -10,6 +10,8 @@ import Carbon
     private let uploadSecretStore: ImageUploadSecretStoring = KeychainSecretStore()
     private let uploadHistoryStore = UploadHistoryStore()
     private let uploadToast = UploadStatusToast()
+    private let translationSecretStore: TranslationSecretStoring = KeychainTranslationSecretStore()
+    private lazy var translationService: TranslationServicing = TranslationService(secretStore: translationSecretStore)
     private var model: LauncherModel!
     private var panel: LauncherPanel!
     private var controller: LauncherViewController!
@@ -21,6 +23,7 @@ import Carbon
     private var hotKeyTitle: NSMenuItem?
     private var clipboardHotKeyTitle: NSMenuItem?
     private var screenshotHotKeyTitle: NSMenuItem?
+    private var translationHotKeyTitle: NSMenuItem?
     private var uploadFileMenuItem: NSMenuItem?
     private var uploadClipboardMenuItem: NSMenuItem?
     private var uploadHostsSubmenu: NSMenu?
@@ -29,13 +32,16 @@ import Carbon
     private var actualHotKey: HotKeyPreset?
     private var actualClipboardHotKey: HotKeyPreset?
     private var actualScreenshotHotKey: HotKeyPreset?
+    private var actualTranslationHotKey: HotKeyPreset?
     private var actualUploadClipboardHotKey: HotKeyPreset?
     private var actualUploadFileHotKey: HotKeyPreset?
     private var pinnedImageManager: PinnedImageManager!
     private var screenshotController: ScreenshotSessionController!
+    private var translationController: TranslationSessionController!
     private var mouseScrollController: MouseScrollController!
     private var imageUploadController: ImageUploadController!
     private var screenshotHotKeyAlertShown = false
+    private var translationHotKeyAlertShown = false
     private var uploadHotKeyAlertShown = false
     private var installedApplications: [AppItem] = []
     private let appShortcutLauncher: AppShortcutLaunching = AppShortcutLauncher()
@@ -127,6 +133,32 @@ import Carbon
             self?.preferences?.reloadImageUploadHistory()
         }
 
+        let selectionCapturer = SelectionTextCapturer(
+            suspendClipboardMonitor: { [weak self] in self?.clipboardMonitor.suspend() },
+            resumeClipboardMonitor: { [weak self] in self?.clipboardMonitor.resume() }
+        )
+        translationController = TranslationSessionController(
+            settingsProvider: { [weak self] in self?.settings.settings.translation ?? .defaults },
+            onPersistEngine: { [weak self] engine in self?.persistTranslationEngine(engine) },
+            capturer: selectionCapturer,
+            service: translationService,
+            onOpenSettings: { [weak self] in
+                self?.presentSettings(initialPage: L10n.tr("settings.page.translation"))
+            },
+            onOpenAccessibilitySettings: { [weak self] in
+                self?.mouseScrollController.openAccessibilitySettings() ?? false
+            }
+        )
+        translationController.onWillPresent = { [weak self] in
+            guard let self else { return }
+            self.focusRestorer.captureFrontmostApplication()
+            self.hidePanel()
+            self.hideClipboardPanel()
+        }
+        translationController.onDismissRestoreFocus = { [weak self] in
+            self?.focusRestorer.restorePreviousApplication()
+        }
+
         configureMenu()
         configureHotKeys()
         mouseScrollController = MouseScrollController()
@@ -161,6 +193,9 @@ import Carbon
         menu.addItem(.separator())
         screenshotHotKeyTitle = menu.addItem(withTitle: L10n.tr("menu.screenshot"), action: #selector(startScreenshotFromMenu), keyEquivalent: "")
         menu.addItem(withTitle: L10n.tr("menu.pin_clipboard"), action: #selector(pinClipboardFromMenu), keyEquivalent: "")
+        menu.addItem(.separator())
+        translationHotKeyTitle = menu.addItem(withTitle: L10n.tr("menu.translate_selection"), action: #selector(translateSelectionFromMenu), keyEquivalent: "")
+        menu.addItem(withTitle: L10n.tr("menu.translate_input"), action: #selector(openInputTranslationFromMenu), keyEquivalent: "")
         menu.addItem(.separator())
         uploadFileMenuItem = menu.addItem(withTitle: L10n.tr("menu.upload_file"), action: #selector(uploadFileFromMenu), keyEquivalent: "")
         uploadClipboardMenuItem = menu.addItem(withTitle: L10n.tr("menu.upload_clipboard"), action: #selector(uploadClipboardFromMenu), keyEquivalent: "")
@@ -208,6 +243,7 @@ import Carbon
             self?.showSettings()
         }
         registerScreenshotHotKey(settings.settings.screenshotHotKey)
+        registerTranslationHotKey(settings.settings.translation.hotKey)
         registerUploadHotKeys(settings.settings.imageUpload)
         HotKeyConfigurationApplier.registerStartupAppShortcuts(
             settings.settings.appShortcuts,
@@ -220,6 +256,7 @@ import Carbon
         clipboardHotKeyTitle?.title = actualClipboardHotKey.map { L10n.format("menu.show_clipboard_hotkey", $0.title) }
             ?? L10n.tr("menu.clipboard_hotkey_unavailable")
         updateScreenshotHotKeyTitle()
+        updateTranslationHotKeyTitle()
         updateUploadHotKeyTitles()
     }
 
@@ -267,6 +304,75 @@ import Carbon
 
     @objc private func pinClipboardFromMenu() {
         do { try screenshotController.pinClipboardImage() } catch { showScreenshotError(error) }
+    }
+
+    /// Direct named registration only: no candidate fallback, no silent failure.
+    private func registerTranslationHotKey(_ preset: HotKeyPreset?) {
+        actualTranslationHotKey = nil
+        guard let preset else { return }
+        do {
+            try HotKeyManager.shared.register(name: "translation", preset: preset) { [weak self] in
+                self?.translationController.triggerSelectionTranslation()
+            }
+            actualTranslationHotKey = preset
+        } catch {
+            actualTranslationHotKey = nil
+            if !translationHotKeyAlertShown {
+                translationHotKeyAlertShown = true
+                DispatchQueue.main.async { [weak self] in self?.showTranslationHotKeyRegistrationAlert(preset) }
+            }
+        }
+    }
+
+    private func updateTranslationHotKeyTitle() {
+        if settings.settings.translation.hotKey == nil {
+            translationHotKeyTitle?.title = L10n.tr("menu.translate_selection_hotkey_not_set")
+        } else if let actual = actualTranslationHotKey {
+            translationHotKeyTitle?.title = L10n.format("menu.translate_selection_hotkey", actual.title)
+        } else {
+            translationHotKeyTitle?.title = L10n.tr("menu.translate_selection_hotkey_unavailable")
+        }
+    }
+
+    private func showTranslationHotKeyRegistrationAlert(_ preset: HotKeyPreset) {
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("menu.translate_selection")
+        alert.informativeText = L10n.format("translation.error.hotkey_registration_failed", preset.title)
+        alert.addButton(withTitle: L10n.tr("menu.settings"))
+        alert.addButton(withTitle: L10n.tr("common.cancel"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            presentSettings(initialPage: L10n.tr("settings.page.translation"))
+        }
+    }
+
+    @objc private func translateSelectionFromMenu() {
+        translationController.triggerSelectionTranslation()
+    }
+
+    @objc private func openInputTranslationFromMenu() {
+        translationController.openInputTranslation()
+    }
+
+    private func persistTranslationEngine(_ engine: TranslationEngineKind) {
+        let current = settings.settings
+        guard current.translation.engine != engine else { return }
+        let updated = LauncherSettings(
+            hotKey: current.hotKey,
+            searchDirectories: current.searchDirectories,
+            searchEngine: current.searchEngine,
+            rememberUsage: current.rememberUsage,
+            webSearches: current.webSearches,
+            fallbackOnlyWhenNoResults: current.fallbackOnlyWhenNoResults,
+            clipboardHotKey: current.clipboardHotKey,
+            language: current.language,
+            screenshotHotKey: current.screenshotHotKey,
+            appShortcuts: current.appShortcuts,
+            mouseScroll: current.mouseScroll,
+            imageUpload: current.imageUpload,
+            translation: current.translation.updating(engine: engine)
+        )
+        try? settings.save(updated)
     }
 
     /// Direct named registration only: no candidate fallback, no silent failure.
@@ -465,7 +571,8 @@ import Carbon
             screenshotHotKey: current.screenshotHotKey,
             appShortcuts: current.appShortcuts,
             mouseScroll: current.mouseScroll,
-            imageUpload: current.imageUpload.withSelectedHostID(hostID)
+            imageUpload: current.imageUpload.withSelectedHostID(hostID),
+            translation: current.translation
         )
         try? settings.save(updated)
         rebuildUploadHostsMenu()
@@ -487,7 +594,8 @@ import Carbon
             screenshotHotKey: current.screenshotHotKey,
             appShortcuts: current.appShortcuts,
             mouseScroll: current.mouseScroll,
-            imageUpload: current.imageUpload.withOutputFormat(format)
+            imageUpload: current.imageUpload.withOutputFormat(format),
+            translation: current.translation
         )
         try? settings.save(updated)
         rebuildUploadFormatMenu()
@@ -629,6 +737,14 @@ import Carbon
                 },
                 onClearUploadHistory: { [weak self] in
                     self?.imageUploadController.clearHistory()
+                },
+                translationSecretStore: translationSecretStore,
+                onTestTranslationConnection: { [weak self] config, keyOverride in
+                    guard let self else { throw TranslationError.networkFailure("Unavailable") }
+                    return try await self.translationService.testOpenAIConnection(
+                        config: config,
+                        apiKeyOverride: keyOverride
+                    )
                 }
             ) { [weak self] value in
                 try self?.applySettings(value)
@@ -659,6 +775,7 @@ import Carbon
             onScreenshot: { [weak self] in try? self?.screenshotController.startScreenshot() },
             onUploadClipboard: { [weak self] in self?.imageUploadController.uploadClipboard() },
             onUploadFile: { [weak self] in self?.imageUploadController.selectFilesAndUpload() },
+            onTranslation: { [weak self] in self?.translationController.triggerSelectionTranslation() },
             onAppShortcut: { [weak self] shortcut in self?.triggerAppShortcut(shortcut) }
         )
         do {
@@ -673,6 +790,7 @@ import Carbon
                 onScreenshot: { [weak self] in try? self?.screenshotController.startScreenshot() },
                 onUploadClipboard: { [weak self] in self?.imageUploadController.uploadClipboard() },
                 onUploadFile: { [weak self] in self?.imageUploadController.selectFilesAndUpload() },
+                onTranslation: { [weak self] in self?.translationController.triggerSelectionTranslation() },
                 onAppShortcut: { [weak self] shortcut in self?.triggerAppShortcut(shortcut) }
             )
             throw error
@@ -680,6 +798,7 @@ import Carbon
         actualHotKey = value.hotKey
         actualClipboardHotKey = value.clipboardHotKey
         actualScreenshotHotKey = value.screenshotHotKey
+        actualTranslationHotKey = value.translation.hotKey
         actualUploadClipboardHotKey = value.imageUpload.uploadClipboardHotKey
         actualUploadFileHotKey = value.imageUpload.uploadFileHotKey
         mouseScrollController.apply(
@@ -689,8 +808,10 @@ import Carbon
         hotKeyTitle?.title = L10n.format("menu.show_launcher_hotkey", value.hotKey.title)
         clipboardHotKeyTitle?.title = L10n.format("menu.show_clipboard_hotkey", value.clipboardHotKey.title)
         updateScreenshotHotKeyTitle()
+        updateTranslationHotKeyTitle()
         updateUploadHotKeyTitles()
         rebuildUploadMenus()
+        translationController.refreshSettings(value.translation)
         model.refreshPreferences()
     }
 
@@ -740,6 +861,7 @@ import Carbon
 
     func applicationWillTerminate(_ notification: Notification) {
         uploadToast.dismiss()
+        translationController?.hidePanel(restoreFocus: false)
         mouseScrollController?.stop()
         screenshotController.cancel()
         pinnedImageManager.closeAll()

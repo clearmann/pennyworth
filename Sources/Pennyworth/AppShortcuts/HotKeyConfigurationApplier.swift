@@ -29,6 +29,7 @@ enum HotKeyConfigurationApplier {
         onScreenshot: @escaping () -> Void = {},
         onUploadClipboard: @escaping () -> Void = {},
         onUploadFile: @escaping () -> Void = {},
+        onTranslation: @escaping () -> Void = {},
         onAppShortcut: @escaping (AppShortcut) -> Void
     ) throws {
         try SettingsStore.validate(next)
@@ -42,6 +43,7 @@ enum HotKeyConfigurationApplier {
                 onScreenshot: onScreenshot,
                 onUploadClipboard: onUploadClipboard,
                 onUploadFile: onUploadFile,
+                onTranslation: onTranslation,
                 onAppShortcut: onAppShortcut
             )
         } catch {
@@ -54,6 +56,7 @@ enum HotKeyConfigurationApplier {
                 onScreenshot: onScreenshot,
                 onUploadClipboard: onUploadClipboard,
                 onUploadFile: onUploadFile,
+                onTranslation: onTranslation,
                 onAppShortcut: onAppShortcut
             )
             throw error
@@ -69,6 +72,7 @@ enum HotKeyConfigurationApplier {
         onScreenshot: @escaping () -> Void = {},
         onUploadClipboard: @escaping () -> Void = {},
         onUploadFile: @escaping () -> Void = {},
+        onTranslation: @escaping () -> Void = {},
         onAppShortcut: @escaping (AppShortcut) -> Void
     ) {
         unregisterManagedBindings(from: failed, in: manager)
@@ -80,6 +84,7 @@ enum HotKeyConfigurationApplier {
             onScreenshot: onScreenshot,
             onUploadClipboard: onUploadClipboard,
             onUploadFile: onUploadFile,
+            onTranslation: onTranslation,
             onAppShortcut: onAppShortcut
         )
     }
@@ -90,6 +95,7 @@ enum HotKeyConfigurationApplier {
         manager.unregister(name: "screenshot")
         manager.unregister(name: "uploadClipboard")
         manager.unregister(name: "uploadFile")
+        manager.unregister(name: "translation")
         for shortcut in settings.appShortcuts {
             manager.unregister(name: registrationName(for: shortcut.id))
         }
@@ -103,6 +109,7 @@ enum HotKeyConfigurationApplier {
         onScreenshot: @escaping () -> Void,
         onUploadClipboard: @escaping () -> Void,
         onUploadFile: @escaping () -> Void,
+        onTranslation: @escaping () -> Void,
         onAppShortcut: @escaping (AppShortcut) -> Void
     ) throws {
         try manager.register(name: "launcher", preset: settings.hotKey, callback: onLauncher)
@@ -115,6 +122,9 @@ enum HotKeyConfigurationApplier {
         }
         if let uploadFile = settings.imageUpload.uploadFileHotKey {
             try manager.register(name: "uploadFile", preset: uploadFile, callback: onUploadFile)
+        }
+        if let translation = settings.translation.hotKey {
+            try manager.register(name: "translation", preset: translation, callback: onTranslation)
         }
         for shortcut in settings.appShortcuts where shortcut.isEnabled {
             try manager.register(name: registrationName(for: shortcut.id), preset: shortcut.hotKey) {
@@ -131,6 +141,7 @@ enum HotKeyConfigurationApplier {
         onScreenshot: @escaping () -> Void,
         onUploadClipboard: @escaping () -> Void,
         onUploadFile: @escaping () -> Void,
+        onTranslation: @escaping () -> Void,
         onAppShortcut: @escaping (AppShortcut) -> Void
     ) {
         try? manager.register(name: "launcher", preset: settings.hotKey, callback: onLauncher)
@@ -143,6 +154,9 @@ enum HotKeyConfigurationApplier {
         }
         if let uploadFile = settings.imageUpload.uploadFileHotKey {
             try? manager.register(name: "uploadFile", preset: uploadFile, callback: onUploadFile)
+        }
+        if let translation = settings.translation.hotKey {
+            try? manager.register(name: "translation", preset: translation, callback: onTranslation)
         }
         for shortcut in settings.appShortcuts where shortcut.isEnabled {
             try? manager.register(name: registrationName(for: shortcut.id), preset: shortcut.hotKey) {

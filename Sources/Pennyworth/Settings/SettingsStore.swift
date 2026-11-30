@@ -163,13 +163,15 @@ struct LauncherSettings: Codable, Equatable {
     let appShortcuts: [AppShortcut]
     let mouseScroll: MouseScrollSettings
     let imageUpload: ImageUploadSettings
+    let translation: TranslationSettings
 
     init(hotKey: HotKeyPreset, searchDirectories: [String], searchEngine: SearchEngine,
          rememberUsage: Bool, webSearches: [WebSearchDefinition] = WebSearchDefinition.builtIns,
          fallbackOnlyWhenNoResults: Bool = false, clipboardHotKey: HotKeyPreset = .optionCommandC,
          language: AppLanguage = .system, screenshotHotKey: HotKeyPreset? = .controlOptionP,
          appShortcuts: [AppShortcut] = [], mouseScroll: MouseScrollSettings = .defaults,
-         imageUpload: ImageUploadSettings = .defaults) {
+         imageUpload: ImageUploadSettings = .defaults,
+         translation: TranslationSettings = .defaults) {
         self.hotKey = hotKey
         self.searchDirectories = searchDirectories
         self.searchEngine = searchEngine
@@ -182,12 +184,13 @@ struct LauncherSettings: Codable, Equatable {
         self.appShortcuts = appShortcuts
         self.mouseScroll = mouseScroll
         self.imageUpload = imageUpload
+        self.translation = translation
     }
 
     private enum CodingKeys: String, CodingKey {
         case hotKey, searchDirectories, searchEngine, webSearches, rememberUsage
         case fallbackOnlyWhenNoResults, clipboardHotKey, language, screenshotHotKey, appShortcuts
-        case mouseScroll, imageUpload
+        case mouseScroll, imageUpload, translation
     }
 
     init(from decoder: Decoder) throws {
@@ -217,6 +220,18 @@ struct LauncherSettings: Codable, Equatable {
             }
             screenshotHotKey = collides ? nil : candidate
         }
+        if values.contains(.translation) {
+            translation = try values.decodeIfPresent(TranslationSettings.self, forKey: .translation) ?? .defaults
+        } else {
+            let defaults = TranslationSettings.defaults
+            let existing = [hotKey, clipboardHotKey, HotKeyPreset.commandComma]
+                + [screenshotHotKey, imageUpload.uploadClipboardHotKey, imageUpload.uploadFileHotKey].compactMap { $0 }
+                + appShortcuts.map(\.hotKey)
+            let collides = defaults.hotKey.map { candidate in
+                existing.contains { $0.trigger == candidate.trigger }
+            } ?? false
+            translation = collides ? defaults.updating(hotKey: .some(nil)) : defaults
+        }
     }
 
     static let defaults = LauncherSettings(hotKey: .optionSpace, searchDirectories: [],
@@ -242,6 +257,7 @@ struct LauncherSettings: Codable, Equatable {
         try values.encode(appShortcuts, forKey: .appShortcuts)
         try values.encode(mouseScroll, forKey: .mouseScroll)
         try values.encode(imageUpload, forKey: .imageUpload)
+        try values.encode(translation, forKey: .translation)
     }
 }
 
@@ -260,6 +276,8 @@ final class SettingsStore {
                 settings = value
                 if Self.isLegacyMigrationDisable(data: data, value: value) {
                     warning = L10n.tr("settings.warning.screenshot_hotkey_disabled")
+                } else if Self.isLegacyTranslationMigrationDisable(data: data, value: value) {
+                    warning = L10n.tr("settings.warning.translation_hotkey_disabled")
                 }
             } catch {
                 settings = .defaults
@@ -276,6 +294,13 @@ final class SettingsStore {
         guard value.screenshotHotKey == nil,
               let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               raw["screenshotHotKey"] == nil else { return false }
+        return true
+    }
+
+    private static func isLegacyTranslationMigrationDisable(data: Data, value: LauncherSettings) -> Bool {
+        guard value.translation.hotKey == nil,
+              let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              raw["translation"] == nil else { return false }
         return true
     }
 
@@ -316,12 +341,20 @@ final class SettingsStore {
             }
             reservedHotKeys.append(uploadHotKey)
         }
+        if let translationHotKey = value.translation.hotKey {
+            guard isValidBinding(translationHotKey, allowed: .translation),
+                  !reservedHotKeys.contains(where: { sameBinding($0, translationHotKey) }) else {
+                throw SettingsError.invalidHotKeys
+            }
+            reservedHotKeys.append(translationHotKey)
+        }
         try AppShortcut.validate(
             value.appShortcuts,
             reservedHotKeys: reservedHotKeys
         )
         try MouseScrollSettings.validate(value.mouseScroll)
         try ImageUploadSettings.validate(value.imageUpload)
+        try TranslationSettings.validate(value.translation)
     }
 
     static func isValidAppShortcutBinding(_ binding: HotKeyPreset) -> Bool {
@@ -338,12 +371,13 @@ final class SettingsStore {
         a.trigger == b.trigger
     }
 
-    private enum BindingGroup { case launcher, clipboard, screenshot }
+    private enum BindingGroup { case launcher, clipboard, screenshot, translation }
 
     private static func isValidBinding(_ binding: HotKeyPreset, allowed: BindingGroup) -> Bool {
         if allowed == .launcher && (HotKeyPreset.launcherPresets.contains(binding) || binding.isModifierTap) { return true }
         if allowed == .clipboard && (HotKeyPreset.clipboardPresets.contains(binding) || binding.isModifierTap) { return true }
         if allowed == .screenshot && binding == .controlOptionP { return true }
+        if allowed == .translation && (binding.isModifierTap || isValidAppShortcutBinding(binding)) { return true }
         return isValidCustomBinding(binding)
     }
 

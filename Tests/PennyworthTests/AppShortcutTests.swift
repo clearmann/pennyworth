@@ -161,6 +161,7 @@ final class AppShortcutTests: XCTestCase {
 
         var triggeredApps: [String] = []
         var screenshotTriggers = 0
+        var translationTriggers = 0
         try HotKeyConfigurationApplier.apply(
             next: initial,
             previous: .defaults,
@@ -168,19 +169,23 @@ final class AppShortcutTests: XCTestCase {
             onLauncher: {},
             onClipboard: {},
             onScreenshot: { screenshotTriggers += 1 },
+            onTranslation: { translationTriggers += 1 },
             onAppShortcut: { triggeredApps.append($0.appName) }
         )
 
         monitor.setRightCommand(true)
-        XCTAssertEqual(backend.active.count, 4, "Launcher, clipboard, screenshot, and enabled Right-Command app shortcut should be active")
+        XCTAssertEqual(backend.active.count, 5, "Launcher, clipboard, screenshot, translation, and enabled Right-Command app shortcut should be active")
         let wechatSlotID = try XCTUnwrap(backend.active.first { $0.value.keyCode == 13 }?.key)
         backend.emit(id: wechatSlotID)
         XCTAssertEqual(triggeredApps, ["微信"])
         let screenshotSlotID = try XCTUnwrap(backend.active.first { $0.value.keyCode == HotKeyPreset.controlOptionP.keyCode }?.key)
         backend.emit(id: screenshotSlotID)
         XCTAssertEqual(screenshotTriggers, 1)
+        let translationSlotID = try XCTUnwrap(backend.active.first { $0.value.keyCode == TranslationSettings.defaultHotKey.keyCode }?.key)
+        backend.emit(id: translationSlotID)
+        XCTAssertEqual(translationTriggers, 1)
         monitor.setRightCommand(false)
-        XCTAssertEqual(backend.active.count, 3, "Only launcher, clipboard, and screenshot remain registered when Right Command is released")
+        XCTAssertEqual(backend.active.count, 4, "Only launcher, clipboard, screenshot, and translation remain registered when Right Command is released")
 
         let swapped = LauncherSettings(
             hotKey: .custom(keyCode: 8, modifiers: 2048 | 256),

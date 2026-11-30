@@ -437,6 +437,127 @@
 "image_upload.error.keychain_failure" = "钥匙串操作失败（错误码 %d）。";
 "image_upload.error.hotkey_registration_failed" = "无法注册上传热键 %@。该组合可能已被其他应用占用，请在设置中更换。";
 
+"menu.translate_selection" = "划词翻译";
+"menu.translate_selection_hotkey" = "划词翻译（%@）";
+"menu.translate_selection_hotkey_not_set" = "划词翻译（未设置热键）";
+"menu.translate_selection_hotkey_unavailable" = "划词翻译（热键不可用，请打开设置）";
+"menu.translate_input" = "打开翻译窗口";
+
+"settings.page.translation" = "翻译";
+"settings.translation.description" = "按下全局快捷键即可在 Bob 风格浮窗中翻译选中文本，内置免配置兜底与 OpenAI 兼容流式翻译。";
+"settings.warning.translation_hotkey_disabled" = "默认划词翻译热键与现有绑定冲突，已自动禁用；可在「设置 → 翻译」中重新配置。";
+
+"translation.window_title" = "Pennyworth 翻译";
+"translation.lang.auto" = "自动检测";
+"translation.lang.zh-Hans" = "简体中文";
+"translation.lang.zh-Hant" = "繁体中文";
+"translation.lang.en" = "英语";
+"translation.lang.ja" = "日语";
+"translation.lang.ko" = "韩语";
+"translation.lang.fr" = "法语";
+"translation.lang.de" = "德语";
+"translation.lang.es" = "西班牙语";
+"translation.lang.ru" = "俄语";
+"translation.lang.auto_detected" = "自动（%@）";
+"translation.lang.auto_target" = "自动 → %@";
+"translation.lang.auto_select" = "自动选择";
+"translation.lang.source_accessibility" = "源语言";
+"translation.lang.target_accessibility" = "目标语言";
+"translation.detected_prefix" = "识别为";
+
+"translation.engine.googleWeb" = "Google 网页（免配置）";
+"translation.engine.openAICompatible" = "OpenAI 兼容接口（LLM）";
+"translation.engine.short.googleWeb" = "Google";
+"translation.engine.short.openAICompatible" = "LLM";
+"translation.engine.card_google" = "Google 翻译";
+"translation.engine.card_llm" = "AI 翻译 · %@";
+
+"translation.input.placeholder" = "输入或粘贴要翻译的文本（↵ 翻译，⇧↵ 换行）…";
+"translation.input.accessibility" = "原文输入";
+"translation.result.accessibility" = "翻译结果";
+"translation.result.idle" = "在任意应用中划选文本后按快捷键即可翻译，或直接在上方输入文本。";
+"translation.result.translating" = "正在翻译…";
+
+"translation.action.pin" = "置顶固定窗口";
+"translation.action.close" = "关闭";
+"translation.action.clear" = "清空原文";
+"translation.action.speak_source" = "朗读原文";
+"translation.action.copy_source" = "复制原文";
+"translation.action.translate" = "翻译";
+"translation.action.swap_languages" = "互换语言";
+"translation.action.stop" = "停止翻译";
+"translation.action.speak_target" = "朗读译文";
+"translation.action.copy_target" = "复制译文";
+"translation.action.retry" = "重试";
+"translation.action.configure_api_key" = "配置 API Key";
+"translation.action.open_in_browser" = "在浏览器打开 Google 翻译";
+"translation.action.toggle_collapse" = "展开或收起译文";
+
+"translation.section.system_dictionary" = "系统词典";
+"translation.section.system_dictionary_term" = "系统词典 · %@";
+"translation.footer.hint" = "↵ 翻译 · ⇧↵ 换行 · ⌘⇧C 复制译文 · Esc 关闭";
+
+"translation.permission.banner" = "开启「辅助功能」权限后，才能自动读取其他应用中划选的文本。";
+"translation.permission.open_settings" = "打开设置";
+"translation.permission.status.granted" = "已授权辅助功能 — 划词取词已就绪。";
+"translation.permission.status.not_granted" = "未授权辅助功能 — 自动读取其他应用的选中文本需要此权限。";
+
+"translation.section.trigger" = "快捷键与权限";
+"translation.section.preferences" = "翻译偏好";
+"translation.section.llm" = "OpenAI 兼容接口（LLM）";
+
+"translation.settings.hotkey" = "划词翻译热键";
+"translation.settings.hotkey_subtitle" = "选中文本时直接划词翻译；未选中文本时弹出空窗供手动输入翻译";
+"translation.settings.engine" = "默认翻译引擎";
+"translation.settings.engine_subtitle" = "也可在翻译浮窗顶部随时临时切换引擎并立即重译";
+"translation.settings.primary_language" = "常用第一语言";
+"translation.settings.primary_language_subtitle" = "其他语言文本将自动翻译为此语言";
+"translation.settings.secondary_language" = "常用第二语言";
+"translation.settings.secondary_language_subtitle" = "第一语言文本将自动翻译为此语言";
+"translation.settings.system_dictionary" = "查词时同步显示系统词典";
+"translation.settings.system_dictionary_subtitle" = "查询单词或短语时离线展示 macOS 系统词典释义";
+"translation.settings.remember_position" = "记住翻译窗口位置";
+"translation.settings.remember_position_subtitle" = "关闭时默认始终在屏幕右上角弹出";
+
+"translation.field.base_url" = "API Base URL";
+"translation.field.base_url_subtitle" = "兼容 OpenAI、DeepSeek、Ollama 本地模型及各类中转网关";
+"translation.field.api_key" = "API Key";
+"translation.field.api_key_subtitle" = "安全保存在 macOS 钥匙串中；本地 localhost 服务可留空";
+"translation.field.model" = "模型名称";
+"translation.field.model_subtitle" = "例如 gpt-4o-mini、deepseek-chat、qwen2.5:7b";
+"translation.field.streaming" = "流式输出（SSE）";
+"translation.field.streaming_subtitle" = "实时逐字呈现大模型翻译结果，降低等待感";
+"translation.field.temperature" = "采样温度 (Temperature)";
+"translation.field.temperature_subtitle" = "数值越低译文越稳定、忠实于原文";
+"translation.field.system_prompt" = "自定义系统提示词";
+"translation.field.system_prompt_subtitle" = "可选；支持 {source_lang} 与 {target_lang} 占位符";
+
+"translation.placeholder.api_key" = "sk-…（存入钥匙串）";
+"translation.placeholder.api_key_saved" = "已保存在钥匙串中（留空保持不变）";
+"translation.placeholder.system_prompt" = "留空使用内置专业翻译提示词";
+
+"translation.settings.save_llm" = "保存接口配置";
+"translation.settings.test_connection" = "测试连接";
+"translation.settings.llm_saved" = "OpenAI 兼容接口配置已保存。";
+"translation.settings.api_key_cleared" = "已从钥匙串清除保存的 API Key。";
+"translation.settings.testing" = "正在测试连接…";
+"translation.settings.test_succeeded" = "连接成功（%d ms）· 示例返回：%@";
+"translation.settings.llm_note" = "API Key 仅保存在本机钥匙串中，只在请求你配置的接口地址时通过 Authorization 头发送。";
+
+"translation.error.empty_text" = "请输入要翻译的文本。";
+"translation.error.text_too_long" = "输入文本过长（最多支持 %d 个字符）。";
+"translation.error.invalid_language_pair" = "第一语言与第二语言必须是两种不同的具体语言。";
+"translation.error.invalid_endpoint" = "接口地址无效：%@。请以 http:// 或 https:// 开头。";
+"translation.error.missing_model" = "模型名称不能为空。";
+"translation.error.missing_api_key" = "尚未配置 API Key。请前往「设置 → 翻译」填写，或切换为 Google 网页引擎。";
+"translation.error.invalid_temperature" = "Temperature 必须在 0.0 到 2.0 之间。";
+"translation.error.system_prompt_too_long" = "自定义系统提示词过长（最多 4,000 个字符）。";
+"translation.error.server_error" = "翻译服务返回 HTTP %d：%@";
+"translation.error.invalid_response" = "翻译服务返回异常响应：%@";
+"translation.error.network_failure" = "网络请求失败：%@";
+"translation.error.keychain_failure" = "钥匙串操作失败（错误码 %d）。";
+"translation.error.hotkey_registration_failed" = "无法注册划词翻译热键 %@。该组合可能已被其他应用占用，请在设置中更换。";
+
 "settings.group.basics" = "基础";
 "settings.group.search" = "搜索与启动";
 "settings.group.tools" = "效率工具";
