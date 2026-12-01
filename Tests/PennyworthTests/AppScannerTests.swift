@@ -120,7 +120,7 @@ final class AppScannerTests: XCTestCase {
         let items = AppScanner.scan(directories: [apps])
         XCTAssertEqual(items.map(\.name), ["Safari"])
         XCTAssertEqual(items.first?.url.resolvingSymlinksInPath(), realApp.resolvingSymlinksInPath())
-        XCTAssertNotNil(items.first.flatMap { FuzzyMatcher.score(item: $0, query: "sfr") })
+        XCTAssertNotNil(items.first.flatMap { FuzzyMatcher.score(item: $0, query: "saf") })
     }
 
     func testDeduplicatesSymlinkedBundles() throws {
@@ -249,6 +249,51 @@ final class AppScannerTests: XCTestCase {
         XCTAssertNotNil(FuzzyMatcher.score(item: item, query: "Activity Monitor"))
         XCTAssertEqual(AppScanner.scan(directories: [root], language: .english).first?.name, "Activity Monitor")
         XCTAssertEqual(AppScanner.scan(directories: [root], language: .simplifiedChinese).first?.name, "活动监视器")
+    }
+
+    func testFiltersIrrelevantForeignLocaleAliasesFromLocTable() throws {
+        let app = try makeApp("Stocks.app")
+        let resources = app.appendingPathComponent("Contents/Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let table = [
+            "en": ["CFBundleDisplayName": "Stocks"],
+            "zh_CN": ["CFBundleDisplayName": "股市"],
+            "zh_TW": ["CFBundleDisplayName": "股市"],
+            "nl": ["CFBundleDisplayName": "Aandelen"],
+            "tr": ["CFBundleDisplayName": "Borsa"],
+            "fi": ["CFBundleDisplayName": "Pörssi"],
+            "ja": ["CFBundleDisplayName": "株価"],
+        ]
+        let data = try PropertyListSerialization.data(
+            fromPropertyList: table,
+            format: .binary,
+            options: 0
+        )
+        try data.write(to: resources.appendingPathComponent("InfoPlist.loctable"))
+
+        let zhEnItem = try XCTUnwrap(
+            AppScanner.scan(
+                directories: [root],
+                language: .simplifiedChinese,
+                preferredLanguages: ["zh-Hans-CN", "en-CN"]
+            ).first
+        )
+        XCTAssertEqual(zhEnItem.name, "股市")
+        XCTAssertNotNil(FuzzyMatcher.score(item: zhEnItem, query: "股市"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: zhEnItem, query: "Stocks"))
+        XCTAssertNil(FuzzyMatcher.score(item: zhEnItem, query: "aa"))
+        XCTAssertNil(FuzzyMatcher.score(item: zhEnItem, query: "Aandelen"))
+        XCTAssertNil(FuzzyMatcher.score(item: zhEnItem, query: "株価"))
+
+        let jaItem = try XCTUnwrap(
+            AppScanner.scan(
+                directories: [root],
+                language: .system,
+                preferredLanguages: ["ja-JP", "en-US"]
+            ).first
+        )
+        XCTAssertNotNil(FuzzyMatcher.score(item: jaItem, query: "株価"))
+        XCTAssertNil(FuzzyMatcher.score(item: jaItem, query: "Aandelen"))
     }
 
     func testMalformedInfoPlistLocTableKeepsRawApplicationName() throws {

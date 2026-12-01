@@ -28,7 +28,11 @@ enum AppScanner {
     /// Results are deduplicated by standard URL — so an overlapping or repeated
     /// directory cannot surface an app twice — and sorted by localized name.
     /// Apps sharing a display name at different paths are all kept.
-    static func scan(directories: [URL], language: AppLanguage = .system) -> [AppItem] {
+    static func scan(
+        directories: [URL],
+        language: AppLanguage = .system,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> [AppItem] {
         var seenURLs = Set<URL>()
         var items: [AppItem] = []
 
@@ -39,7 +43,13 @@ enum AppScanner {
                 // it was actually found at.
                 let identity = bundleURL.resolvingSymlinksInPath().standardizedFileURL
                 guard seenURLs.insert(identity).inserted else { continue }
-                items.append(makeItem(for: bundleURL.standardizedFileURL, language: language))
+                items.append(
+                    makeItem(
+                        for: bundleURL.standardizedFileURL,
+                        language: language,
+                        preferredLanguages: preferredLanguages
+                    )
+                )
             }
         }
 
@@ -103,7 +113,11 @@ enum AppScanner {
 
     // MARK: - Item construction
 
-    private static func makeItem(for url: URL, language: AppLanguage) -> AppItem {
+    private static func makeItem(
+        for url: URL,
+        language: AppLanguage,
+        preferredLanguages: [String]
+    ) -> AppItem {
         let rawName = url.deletingPathExtension().lastPathComponent
         let names = localizedNames(for: url)
         let displayName: String
@@ -116,9 +130,29 @@ enum AppScanner {
         }
         let localizedName = strippingAppExtension(from: displayName)
         let name = localizedName.isEmpty ? rawName : localizedName
-        let aliases = names.keys.sorted().flatMap { names[$0]?.values.sorted() ?? [] }
+        let allowedLanguages = allowedAliasLanguages(preferredLanguages: preferredLanguages)
+        let aliases = names.keys
+            .filter { allowedLanguages.contains(primaryLanguageSubtag(of: $0)) }
+            .sorted()
+            .flatMap { names[$0]?.values.sorted() ?? [] }
 
         return AppItem(name: name, url: url, aliases: [rawName] + aliases)
+    }
+
+    private static func allowedAliasLanguages(preferredLanguages: [String]) -> Set<String> {
+        var allowed: Set<String> = ["base", "en", "zh"]
+        for language in preferredLanguages {
+            let subtag = primaryLanguageSubtag(of: language)
+            if !subtag.isEmpty {
+                allowed.insert(subtag)
+            }
+        }
+        return allowed
+    }
+
+    private static func primaryLanguageSubtag(of locale: String) -> String {
+        let normalized = locale.lowercased().replacingOccurrences(of: "_", with: "-")
+        return normalized.split(separator: "-", maxSplits: 1).first.map(String.init) ?? ""
     }
 
     /// Reads display names embedded by modern macOS apps. Unlike

@@ -151,7 +151,10 @@ final class SettingsTests: XCTestCase {
         let items = [AppItem(name: "Same", url: url), AppItem(name: "Same", url: URL(fileURLWithPath: "/a.app"))]
         XCTAssertEqual(ApplicationSearchProvider.results(items: items, query: "", usage: usage, enabled: false).first?.id, "app:/a.app")
         defaults.set(Data("invalid".utf8), forKey: "launcher.usage.v1")
-        XCTAssertEqual(UsageStore(defaults: defaults).bonus(for: url), 0)
+        defaults.set(Data("invalid".utf8), forKey: "launcher.query_usage.v1")
+        let recovered = UsageStore(defaults: defaults)
+        XCTAssertEqual(recovered.bonus(for: url), 0)
+        XCTAssertEqual(recovered.queryWeight(for: UsageStore.applicationKey(for: url), query: "b"), 0)
     }
 
     func testUsageOnlyReordersMatchingAppsAndCanBeCleared() throws {

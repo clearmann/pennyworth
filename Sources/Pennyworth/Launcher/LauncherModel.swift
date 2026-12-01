@@ -13,6 +13,7 @@ import os
     private var session = UUID()
     private var active = false
     private var items: [AppItem] = []
+    private var activeSearchQuery = ""
     private(set) var query = ""
     private(set) var snapshot = SearchSnapshot.empty
     private(set) var selectedID: String?
@@ -61,19 +62,31 @@ import os
         searchTask = nil
         selectedID = nil
         guard let request = QueryParser.parse(raw, webSearches: settings.settings.webSearches) else {
+            activeSearchQuery = ""
             publish([], message: L10n.tr("search.error.too_long")); return
         }
+        activeSearchQuery = request.query
         switch request.intent {
         case .applications:
             guard !request.query.isEmpty else {
                 publish([], message: SearchSnapshot.empty.message)
                 return
             }
-            var results = ApplicationSearchProvider.results(items: items, query: request.query,
-                                                           usage: usage, enabled: settings.settings.rememberUsage)
-            if bookmarks?.preferences.includeInDefaultResults == true {
-                results += bookmarkResults(request.query)
+            var candidates = ApplicationSearchProvider.scoredResults(items: items, query: request.query)
+            if let bookmarks, bookmarks.preferences.enabled, bookmarks.preferences.includeInDefaultResults {
+                candidates += BookmarkSearchProvider.scoredResults(
+                    entries: bookmarks.searchableEntries,
+                    query: request.query,
+                    preferences: bookmarks.preferences
+                )
             }
+            let results = SearchRanker.rank(
+                candidates,
+                query: request.query,
+                usage: usage,
+                rememberUsage: settings.settings.rememberUsage,
+                limit: 50
+            )
             let fallback = settings.settings.fallbackOnlyWhenNoResults && !results.isEmpty ? [] : webResults(request.query)
             publish(results + fallback, message: L10n.tr("launcher.help"))
         case .bookmarks:
@@ -105,8 +118,13 @@ import os
 
     private func bookmarkResults(_ query: String) -> [SearchResult] {
         guard let bookmarks else { return [] }
-        return BookmarkSearchProvider.results(entries: bookmarks.searchableEntries, query: query,
-                                              preferences: bookmarks.preferences)
+        return BookmarkSearchProvider.results(
+            entries: bookmarks.searchableEntries,
+            query: query,
+            preferences: bookmarks.preferences,
+            usage: usage,
+            rememberUsage: settings.settings.rememberUsage
+        )
     }
 
     func refreshPreferences() {
@@ -155,14 +173,15 @@ import os
               let result = snapshot.results.first(where: { $0.id == selectedID }) else { return }
         isExecuting = true
         let token = session
+        let submittedQuery = activeSearchQuery
         onChange?()
         executor.execute(result.action) { [weak self] outcome in
             guard let self, self.active, self.session == token else { return }
             self.isExecuting = false
             switch outcome {
             case .success:
-                if case .openApplication(let url) = result.action, self.settings.settings.rememberUsage {
-                    do { try self.usage.record(url) } catch {
+                if self.settings.settings.rememberUsage, let usageKey = Self.usageKey(for: result) {
+                    do { try self.usage.record(itemKey: usageKey, query: submittedQuery) } catch {
                         Logger(subsystem: "com.clearmann.pennyworth", category: "Usage").error("无法保存使用记录")
                     }
                 }
@@ -172,6 +191,17 @@ import os
                 self.publish(self.snapshot.results, message: error.localizedDescription)
                 self.onExecutionError?()
             }
+        }
+    }
+
+    private static func usageKey(for result: SearchResult) -> String? {
+        switch result.action {
+        case .openApplication(let url):
+            return UsageStore.applicationKey(for: url)
+        case .openURL(let url) where result.id.hasPrefix("bookmark:"):
+            return UsageStore.bookmarkKey(for: url)
+        default:
+            return nil
         }
     }
 

@@ -43,8 +43,9 @@ final class BookmarkIntegrationTests: XCTestCase {
         model.setApplications([AppItem(name: "GitHub Desktop", url: URL(fileURLWithPath: "/GitHub.app"))])
         model.updateQuery("github")
         XCTAssertEqual(model.snapshot.results.count, 3)
-        XCTAssertTrue(model.snapshot.results[0].id.hasPrefix("app:"))
-        XCTAssertTrue(model.snapshot.results[1].id.hasPrefix("bookmark:"))
+        // Exact bookmark title "GitHub" outranks prefix app "GitHub Desktop"; web fallback stays last.
+        XCTAssertTrue(model.snapshot.results[0].id.hasPrefix("bookmark:"))
+        XCTAssertTrue(model.snapshot.results[1].id.hasPrefix("app:"))
         XCTAssertTrue(model.snapshot.results[2].id.hasPrefix("web:"))
         model.updateQuery("")
         XCTAssertTrue(model.snapshot.results.isEmpty)
@@ -63,6 +64,75 @@ final class BookmarkIntegrationTests: XCTestCase {
         model.updateQuery("bm")
         XCTAssertTrue(model.snapshot.results.isEmpty)
         XCTAssertEqual(bookmarks.snapshots[source.id]?.entries.count, 1)
+    }
+
+    @MainActor func testMixedSearchRanksExactWordBookmarkAboveWordInitialsAppAndLearnsSelection() async throws {
+        let name = "BookmarkMixed.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let profile = root.appendingPathComponent("Chrome/Default")
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        let fixture = #"{"version":1,"roots":{"bookmark_bar":{"type":"folder","name":"暂时","children":[{"id":"1","type":"url","name":"Artificial Analysis | aa","url":"https://artificialanalysis.ai/zh/models"}]},"other":{"type":"folder","name":"其他","children":[]},"synced":{"type":"folder","name":"移动","children":[]}}}"#
+        try Data(fixture.utf8).write(to: profile.appendingPathComponent("Bookmarks"))
+        let bookmarks = BookmarkStore(fileURL: root.appendingPathComponent("store/bookmarks.json"))
+        try await bookmarks.discoverProfiles(root: root.appendingPathComponent("Chrome"))
+        let source = try XCTUnwrap(bookmarks.profiles.first)
+        try bookmarks.setSelected(true, profileID: source.id)
+        var preferences = bookmarks.preferences
+        preferences.enabled = true
+        try bookmarks.updatePreferences(preferences)
+        try await bookmarks.refreshSelected()
+
+        let settings = SettingsStore(defaults: defaults)
+        try settings.save(
+            LauncherSettings(
+                hotKey: .optionSpace,
+                searchDirectories: [],
+                searchEngine: .google,
+                rememberUsage: true,
+                fallbackOnlyWhenNoResults: true
+            )
+        )
+        let executor = TestExecutor()
+        var now = Date(timeIntervalSince1970: 2_000_000)
+        let usage = UsageStore(defaults: defaults, now: { now })
+        let model = LauncherModel(settings: settings, usage: usage, executor: executor, bookmarks: bookmarks)
+        model.beginSession()
+        model.setApplications([
+            AppItem(name: "Adobe Acrobat", url: URL(fileURLWithPath: "/Applications/Adobe Acrobat.app")),
+            AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/Applications/Google Chrome Canary.app")),
+            AppItem(name: "股市", url: URL(fileURLWithPath: "/System/Applications/Stocks.app"), aliases: ["Stocks"]),
+        ])
+
+        model.updateQuery("aa")
+        XCTAssertEqual(model.snapshot.results.map(\.title), ["Artificial Analysis | aa", "Adobe Acrobat"])
+
+        // User selects the 2nd item (Adobe Acrobat) for "aa" -> latches to #1 next time.
+        model.moveSelection(by: 1)
+        model.executeSelected()
+        executor.finish?(.success(()))
+
+        model.beginSession()
+        model.updateQuery("aa")
+        XCTAssertEqual(model.snapshot.results.map(\.title), ["Adobe Acrobat", "Artificial Analysis | aa"])
+
+        // Selecting the bookmark later records bookmark usage and latches it back to #1.
+        now = now.addingTimeInterval(60)
+        model.moveSelection(by: 1)
+        model.executeSelected()
+        executor.finish?(.success(()))
+        XCTAssertGreaterThan(
+            usage.itemBonus(for: UsageStore.bookmarkKey(for: URL(string: "https://artificialanalysis.ai/zh/models")!)),
+            0
+        )
+
+        model.beginSession()
+        model.updateQuery("aa")
+        XCTAssertEqual(model.snapshot.results.map(\.title), ["Artificial Analysis | aa", "Adobe Acrobat"])
     }
 
     func testBookmarkKeywordDoesNotHijackOtherModes() {

@@ -7,113 +7,249 @@ final class FuzzyMatcherTests: XCTestCase {
         name: "Activity Monitor",
         url: URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app")
     )
+    private let adobeAcrobat = AppItem(
+        name: "Adobe Acrobat",
+        url: URL(fileURLWithPath: "/Applications/Adobe Acrobat DC/Adobe Acrobat.app")
+    )
+    private let visualStudioCode = AppItem(
+        name: "Visual Studio Code",
+        url: URL(fileURLWithPath: "/Applications/Visual Studio Code.app")
+    )
 
-    // MARK: - Placeholder behavior (must keep passing)
+    // MARK: - Basic matching
 
     func testExactNameMatches() {
-        XCTAssertNotNil(FuzzyMatcher.score(item: safari, query: "Safari"))
+        XCTAssertEqual(FuzzyMatcher.score(item: safari, query: "Safari"), 5000)
     }
 
     func testMatchIsCaseInsensitive() {
-        XCTAssertNotNil(FuzzyMatcher.score(item: safari, query: "safari"))
-        XCTAssertNotNil(FuzzyMatcher.score(item: safari, query: "SAFARI"))
+        XCTAssertEqual(FuzzyMatcher.score(item: safari, query: "safari"), 5000)
+        XCTAssertEqual(FuzzyMatcher.score(item: safari, query: "SAFARI"), 5000)
     }
 
     func testNonMatchingQueryReturnsNil() {
         XCTAssertNil(FuzzyMatcher.score(item: safari, query: "xyzzy"))
     }
 
-    func testEarlierMatchRanksHigher() throws {
-        // "a" appears at position 0 in "Activity Monitor" but position 1 in "Safari".
-        let activityScore = try XCTUnwrap(FuzzyMatcher.score(item: activityMonitor, query: "a"))
-        let safariScore = try XCTUnwrap(FuzzyMatcher.score(item: safari, query: "a"))
-        XCTAssertGreaterThan(activityScore, safariScore)
-    }
+    // MARK: - Strict Alfred word-boundary rules
 
-    // MARK: - Subsequence matching
-
-    func testSubsequenceFuzzyMatch() throws {
-        XCTAssertNotNil(FuzzyMatcher.score(item: safari, query: "sfr"))
-        XCTAssertNotNil(FuzzyMatcher.score(item: activityMonitor, query: "amt"))
-    }
-
-    func testConsecutiveHitsBeatScatteredOnes() throws {
-        // Compare two hypothetical items where both contain the subsequence.
-        let consecutive = AppItem(name: "Safari", url: URL(fileURLWithPath: "/a.app"))
-        let scattered = AppItem(name: "Sxaxfari", url: URL(fileURLWithPath: "/b.app"))
-        let consecutiveScore = try XCTUnwrap(FuzzyMatcher.score(item: consecutive, query: "saf"))
-        let scatteredScore = try XCTUnwrap(FuzzyMatcher.score(item: scattered, query: "saf"))
-        XCTAssertGreaterThan(consecutiveScore, scatteredScore)
-    }
-
-    func testSubsequenceMustPreserveOrder() {
+    func testRejectsMidWordSubstringsAndScatteredSubsequences() {
+        XCTAssertNil(FuzzyMatcher.score(item: safari, query: "sfr"))
+        XCTAssertNil(FuzzyMatcher.score(item: safari, query: "a"))
+        XCTAssertNil(FuzzyMatcher.score(item: safari, query: "aa"))
         XCTAssertNil(FuzzyMatcher.score(item: safari, query: "fsr"))
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/a.app")),
+                query: "aa"
+            )
+        )
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Antigravity", url: URL(fileURLWithPath: "/a.app")),
+                query: "aa"
+            )
+        )
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Xmonitor", url: URL(fileURLWithPath: "/a.app")),
+                query: "mon"
+            )
+        )
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "IIFAA-专注可信认证", url: URL(fileURLWithPath: "/a.app")),
+                query: "aa"
+            )
+        )
     }
 
-    // MARK: - Tier ordering
+    func testWordBoundaryFuzzyMatchesInitialsCamelCaseAndBoundarySegments() throws {
+        XCTAssertNotNil(FuzzyMatcher.score(item: adobeAcrobat, query: "aa"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: activityMonitor, query: "am"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: activityMonitor, query: "actmon"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: visualStudioCode, query: "vsc"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: visualStudioCode, query: "vscode"))
+        XCTAssertNotNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "KeepingYouAwake", url: URL(fileURLWithPath: "/a.app")),
+                query: "kya"
+            )
+        )
+        XCTAssertNotNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "XMLParser", url: URL(fileURLWithPath: "/a.app")),
+                query: "xp"
+            )
+        )
+        XCTAssertNotNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "XMLParser", url: URL(fileURLWithPath: "/a.app")),
+                query: "parser"
+            )
+        )
+        XCTAssertNotNil(
+            FuzzyMatcher.score(
+                item: AppItem(name: "iTerm2", url: URL(fileURLWithPath: "/a.app")),
+                query: "it2"
+            )
+        )
 
-    func testExactBeatsPrefix() throws {
-        let exact = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mail", url: URL(fileURLWithPath: "/a.app")), query: "mail"))
-        let prefix = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mailbox", url: URL(fileURLWithPath: "/b.app")), query: "mail"))
-        XCTAssertGreaterThan(exact, prefix)
+        let tight = try XCTUnwrap(FuzzyMatcher.score(item: activityMonitor, query: "am"))
+        let wide = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Another Redis Desktop Manager", url: URL(fileURLWithPath: "/b.app")),
+                query: "am"
+            )
+        )
+        XCTAssertGreaterThan(tight, wide)
     }
 
-    func testPrefixBeatsWordStart() throws {
-        let prefix = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Safari", url: URL(fileURLWithPath: "/a.app")), query: "saf"))
-        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Safari", url: URL(fileURLWithPath: "/b.app")), query: "saf"))
-        XCTAssertGreaterThan(prefix, wordStart)
+    func testFindsLaterWordStartEvenWhenEarlierMidWordSubstringExists() throws {
+        let score = try XCTUnwrap(
+            FuzzyMatcher.score(text: "xaa aa", query: "aa", mode: .wordStart)
+        )
+        XCTAssertGreaterThanOrEqual(score, 3500)
     }
 
-    func testWordStartBeatsMidWordSubstring() throws {
-        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Monitor", url: URL(fileURLWithPath: "/a.app")), query: "mon"))
-        let midWord = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Xmonitor", url: URL(fileURLWithPath: "/b.app")), query: "mon"))
-        XCTAssertGreaterThan(wordStart, midWord)
+    func testWordStartModeRejectsCrossWordInitialsForBookmarks() throws {
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                text: "Apple 操作系统中可用的根证书 - 官方 Apple 支持",
+                query: "aa",
+                mode: .wordStart
+            )
+        )
+        XCTAssertNil(
+            FuzzyMatcher.score(
+                text: "AYITOJ - AYIT Online Judge",
+                query: "aa",
+                mode: .wordStart
+            )
+        )
+        let exactWord = try XCTUnwrap(
+            FuzzyMatcher.score(
+                text: "Artificial Analysis | aa",
+                query: "aa",
+                mode: .wordStart
+            )
+        )
+        XCTAssertGreaterThanOrEqual(exactWord, 3500)
+        XCTAssertLessThan(exactWord, 4000)
     }
 
-    func testSubstringBeatsScatteredSubsequence() throws {
-        let substring = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "XMonitor", url: URL(fileURLWithPath: "/a.app")), query: "mon"))
-        let subsequence = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mxoxn", url: URL(fileURLWithPath: "/b.app")), query: "mon"))
-        XCTAssertGreaterThan(substring, subsequence)
+    func testMultiWordQueriesMatchInOrderAndOutOfOrder() throws {
+        let inOrder = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/a.app")),
+                query: "google can"
+            )
+        )
+        let outOfOrder = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/a.app")),
+                query: "can google"
+            )
+        )
+        XCTAssertGreaterThan(inOrder, outOfOrder)
+        XCTAssertNotNil(FuzzyMatcher.score(text: "Artificial Analysis | aa", query: "art ana", mode: .wordStart))
+        XCTAssertNil(FuzzyMatcher.score(text: "Artificial Analysis | aa", query: "art missing", mode: .wordStart))
     }
 
-    func testTierBandsMatchDocumentedScores() throws {
+    func testCJKSubstringsAndScriptBoundariesMatchCleanly() throws {
+        let monitor = AppItem(
+            name: "活动监视器",
+            url: URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"),
+            aliases: ["Activity Monitor"]
+        )
+        XCTAssertNotNil(FuzzyMatcher.score(item: monitor, query: "活动"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: monitor, query: "监视"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: monitor, query: "监视器"))
+        XCTAssertNotNil(FuzzyMatcher.score(text: "WaytoAGI-通往AGI之路", query: "agi", mode: .wordStart))
+        XCTAssertNotNil(FuzzyMatcher.score(text: "【图灵课堂】Go编程挺进大厂实战营", query: "go 实战", mode: .wordStart))
+    }
+
+    // MARK: - Tier ordering and compactness
+
+    func testTierOrderingAndBands() throws {
         let exact = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mail", url: URL(fileURLWithPath: "/a.app")), query: "Mail"))
-        XCTAssertEqual(exact, 5000)
-
         let prefix = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mailbox", url: URL(fileURLWithPath: "/b.app")), query: "Mail"))
+        let exactWord = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Monitor", url: URL(fileURLWithPath: "/c.app")), query: "Monitor"))
+        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Monitor", url: URL(fileURLWithPath: "/d.app")), query: "Mon"))
+        let wordBoundary = try XCTUnwrap(FuzzyMatcher.score(item: adobeAcrobat, query: "aa"))
+
+        XCTAssertEqual(exact, 5000)
         XCTAssertGreaterThanOrEqual(prefix, 4000)
-        XCTAssertLessThan(prefix, 4500)
-
-        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Monitor", url: URL(fileURLWithPath: "/c.app")), query: "Monitor"))
+        XCTAssertLessThan(prefix, 4350)
+        XCTAssertGreaterThanOrEqual(exactWord, 3500)
+        XCTAssertLessThan(exactWord, 3850)
         XCTAssertGreaterThanOrEqual(wordStart, 3000)
-        XCTAssertLessThan(wordStart, 3500)
+        XCTAssertLessThan(wordStart, 3350)
+        XCTAssertGreaterThanOrEqual(wordBoundary, 2500)
+        XCTAssertLessThan(wordBoundary, 2850)
 
-        let substring = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "XMonitor", url: URL(fileURLWithPath: "/d.app")), query: "Monitor"))
-        XCTAssertGreaterThanOrEqual(substring, 2000)
-        XCTAssertLessThan(substring, 2500)
-
-        let subsequence = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Mxoxnxixtxoxr", url: URL(fileURLWithPath: "/e.app")), query: "Monitor"))
-        XCTAssertGreaterThanOrEqual(subsequence, 1000)
-        XCTAssertLessThan(subsequence, 1500)
+        XCTAssertGreaterThan(exact, prefix)
+        XCTAssertGreaterThan(prefix, exactWord)
+        XCTAssertGreaterThan(exactWord, wordStart)
+        XCTAssertGreaterThan(wordStart, wordBoundary)
     }
 
-    func testQualityRewardNeverBreaksTierFloor() throws {
-        // Worst possible quality in a stronger tier must still beat the best
-        // possible quality in the next tier down.
-        let worstSubstring = try XCTUnwrap(
-            FuzzyMatcher.score(item: AppItem(name: String(repeating: "x", count: 100) + "mon" + String(repeating: "y", count: 100), url: URL(fileURLWithPath: "/a.app")), query: "mon")
+    func testShorterTargetRanksHigherWithinSameTier() throws {
+        let shortPrefix = try XCTUnwrap(FuzzyMatcher.score(item: safari, query: "saf"))
+        let longPrefix = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Safari Technology Preview", url: URL(fileURLWithPath: "/b.app")),
+                query: "saf"
+            )
         )
-        let bestSubsequence = try XCTUnwrap(
-            FuzzyMatcher.score(item: AppItem(name: "mxon" + String(repeating: "z", count: 1), url: URL(fileURLWithPath: "/b.app")), query: "mon")
+        XCTAssertGreaterThan(shortPrefix, longPrefix)
+
+        let shortChrome = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome", url: URL(fileURLWithPath: "/a.app")),
+                query: "gc"
+            )
         )
-        XCTAssertGreaterThan(worstSubstring, bestSubsequence)
+        let longChrome = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/b.app")),
+                query: "gc"
+            )
+        )
+        XCTAssertGreaterThan(shortChrome, longChrome)
+
+        let chromeExactWord = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome", url: URL(fileURLWithPath: "/a.app")),
+                query: "chrome"
+            )
+        )
+        let chromeBetaExactWord = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Beta", url: URL(fileURLWithPath: "/b.app")),
+                query: "chrome"
+            )
+        )
+        let chromeCanaryExactWord = try XCTUnwrap(
+            FuzzyMatcher.score(
+                item: AppItem(name: "Google Chrome Canary", url: URL(fileURLWithPath: "/c.app")),
+                query: "chrome"
+            )
+        )
+        XCTAssertGreaterThan(chromeExactWord, chromeBetaExactWord)
+        XCTAssertGreaterThan(chromeBetaExactWord, chromeCanaryExactWord)
     }
 
-    func testCallerFrecencyBonusCannotCrossTiers() throws {
-        // The caller adds 0..<1; verify the gap between tiers exceeds that.
-        let prefix = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Safari", url: URL(fileURLWithPath: "/a.app")), query: "saf"))
-        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Safari", url: URL(fileURLWithPath: "/b.app")), query: "saf"))
-        XCTAssertGreaterThan(prefix, wordStart + 1)
+    func testGlobalFrecencyBudgetCannotCrossTiers() throws {
+        // Tier gap must exceed UsageStore's max global item bonus (120).
+        let prefix = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Safari Technology Preview", url: URL(fileURLWithPath: "/a.app")), query: "saf"))
+        let exactWord = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "My Saf", url: URL(fileURLWithPath: "/b.app")), query: "saf"))
+        let wordStart = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Activity Safari", url: URL(fileURLWithPath: "/c.app")), query: "saf"))
+        let wordBoundary = try XCTUnwrap(FuzzyMatcher.score(item: AppItem(name: "Super App Finder", url: URL(fileURLWithPath: "/d.app")), query: "saf"))
+
+        XCTAssertGreaterThan(prefix, exactWord + 120)
+        XCTAssertGreaterThan(exactWord, wordStart + 120)
+        XCTAssertGreaterThan(wordStart, wordBoundary + 120)
     }
 
     // MARK: - Aliases
@@ -125,6 +261,7 @@ final class FuzzyMatcherTests: XCTestCase {
             aliases: ["Activity Monitor"]
         )
         XCTAssertNotNil(FuzzyMatcher.score(item: localized, query: "activity"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: localized, query: "am"))
         XCTAssertNotNil(FuzzyMatcher.score(item: localized, query: "活动"))
     }
 
@@ -164,7 +301,6 @@ final class FuzzyMatcherTests: XCTestCase {
         XCTAssertNotNil(FuzzyMatcher.score(item: item, query: "微信"))
         XCTAssertNil(FuzzyMatcher.score(item: item, query: "微博"))
 
-        // Composed vs decomposed forms of "é" must compare equal.
         let decomposed = "We\u{0301}Chat"
         let composedItem = AppItem(name: decomposed, url: URL(fileURLWithPath: "/a.app"))
         XCTAssertEqual(FuzzyMatcher.score(item: composedItem, query: "WéChat"), 5000)
@@ -172,11 +308,7 @@ final class FuzzyMatcherTests: XCTestCase {
 
     func testEmojiAndCombiningMarksDoNotCrash() {
         let item = AppItem(name: "💬 Messages 👨‍👩‍👧", url: URL(fileURLWithPath: "/a.app"))
-        XCTAssertNotNil(FuzzyMatcher.score(item: item, query: "msg"))
+        XCTAssertNotNil(FuzzyMatcher.score(item: item, query: "mes"))
+        XCTAssertNil(FuzzyMatcher.score(item: item, query: "msg"))
     }
-
-    // Frecency is deliberately NOT scored here: the caller adds a 0..<1 bonus on
-    // top of this stateless text score. Real coverage lives in UsageStoreTests.
-    // The old placeholder test asserted nothing and was removed so it could not
-    // pass vacuously.
 }
