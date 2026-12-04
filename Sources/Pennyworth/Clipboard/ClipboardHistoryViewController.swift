@@ -6,13 +6,19 @@ import AppKit
 
     private let model: ClipboardHistoryModel
     private let onRestore: (ClipboardItem) -> Void
-    private let searchField = NSTextField()
-    private lazy var headerView = SearchHeaderView(symbolName: "doc.on.clipboard", searchField: searchField)
+    private let searchField = PanelSearchTextField()
+    private lazy var headerView = SearchHeaderView(
+        symbolName: "doc.on.clipboard",
+        searchField: searchField,
+        showsSettingsButton: false
+    )
     private let tableView = NSTableView()
-    private let status = NSTextField(labelWithString: "")
-    private lazy var footerView = StatusFooterView(statusLabel: status)
+    private let status = PanelSecondaryLabel(text: "")
+    private lazy var footerView = StatusFooterView(statusLabel: status, showsSettingsHint: false)
     private let scrollView = NSScrollView()
     private let contentStack = NSStackView()
+    private var contentTopConstraint: NSLayoutConstraint?
+    private var contentBottomConstraint: NSLayoutConstraint?
     private let imagePreview = ClipboardImagePreviewView()
     private var rendering = false
 
@@ -38,18 +44,23 @@ import AppKit
         contentStack.addArrangedSubview(scrollView)
         contentStack.addArrangedSubview(imagePreview)
         status.setAccessibilityIdentifier("clipboard.status")
+        footerView.onDismissTap = { [weak self] in self?.onDismiss?() }
         [headerView, contentStack, footerView].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             effect.addSubview($0)
         }
+        let topConstraint = contentStack.topAnchor.constraint(equalTo: headerView.bottomAnchor)
+        let bottomConstraint = contentStack.bottomAnchor.constraint(equalTo: footerView.topAnchor)
+        contentTopConstraint = topConstraint
+        contentBottomConstraint = bottomConstraint
         NSLayoutConstraint.activate([
             headerView.topAnchor.constraint(equalTo: effect.topAnchor),
             headerView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             headerView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            contentStack.topAnchor.constraint(equalTo: headerView.bottomAnchor, constant: 6),
+            topConstraint,
             contentStack.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             contentStack.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            contentStack.bottomAnchor.constraint(equalTo: footerView.topAnchor, constant: -6),
+            bottomConstraint,
             footerView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             footerView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
             footerView.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
@@ -57,11 +68,15 @@ import AppKit
         render()
     }
 
-    func focusSearchField() {
+    func prepareForPresentation() {
         _ = view
         searchField.stringValue = ""
         model.resetToLatest()
         render()
+    }
+
+    func focusSearchField() {
+        prepareForPresentation()
         view.window?.makeFirstResponder(searchField)
     }
 
@@ -95,19 +110,36 @@ import AppKit
         guard isViewLoaded else { return }
         rendering = true
         defer { rendering = false }
+
         status.stringValue = model.message
         imagePreview.update(with: model.selectedItem)
         updateHeaderBadge()
         tableView.reloadData()
+
+        let hasItems = !model.visibleItems.isEmpty
+        contentStack.isHidden = !hasItems
+        contentTopConstraint?.constant = hasItems ? PennyworthTheme.listVerticalPadding / 2 : 0
+        contentBottomConstraint?.constant = hasItems ? -PennyworthTheme.listVerticalPadding / 2 : 0
+        headerView.showsBottomDivider = hasItems
+        footerView.showsTopDivider = true
+        footerView.setCollapsed(false)
+
         if let index = model.visibleItems.firstIndex(where: { $0.id == model.selectedID }) {
             tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
             tableView.scrollRowToVisible(index)
         } else {
             tableView.deselectAll(nil)
         }
-        let contentHeight = PennyworthTheme.collapsedPanelHeight
-            + CGFloat(min(max(model.visibleItems.count, 1), 7)) * PennyworthTheme.rowHeight
-        onHeightChanged?(imagePreview.isHidden ? contentHeight : max(contentHeight, Self.imagePreviewPanelHeight))
+
+        let targetHeight: CGFloat
+        if hasItems {
+            let contentHeight = PennyworthTheme.expandedChromeHeight
+                + CGFloat(min(model.visibleItems.count, 7)) * PennyworthTheme.rowHeight
+            targetHeight = imagePreview.isHidden ? contentHeight : max(contentHeight, Self.imagePreviewPanelHeight)
+        } else {
+            targetHeight = PennyworthTheme.statusOnlyPanelHeight
+        }
+        onHeightChanged?(targetHeight)
     }
 
     @objc private func restoreSelected() {
@@ -117,7 +149,7 @@ import AppKit
 
     private func updateHeaderBadge() {
         guard let selected = model.selectedItem else {
-            headerView.badge.update(text: "", style: .neutral)
+            headerView.badge.update(text: "", style: .accent)
             return
         }
         let label: String

@@ -647,12 +647,14 @@ import Carbon
 
     private func showPanel(reset: Bool = true) {
         focusRestorer.captureFrontmostApplication()
+        controller.prepareForPresentation(reset: reset)
         show(panel, size: LauncherViewController.panelSize)
-        controller.focusSearchField(reset: reset)
+        controller.focusSearchField(reset: false)
     }
 
     private func showClipboardPanel() {
         clipboardController.updateItems(clipboardStore.items)
+        clipboardController.prepareForPresentation()
         show(clipboardPanel, size: ClipboardHistoryViewController.panelSize)
         clipboardController.focusSearchField()
     }
@@ -663,9 +665,12 @@ import Carbon
         let frame = screen.visibleFrame
         let width = min(size.width, frame.width - 24)
         let height = min(target.frame.height, frame.height - 24)
-        target.setFrame(NSRect(x: frame.midX - width / 2,
-                               y: min(frame.maxY - height - 12, frame.midY + 120 - height / 2),
-                               width: width, height: height), display: false)
+        // Anchor top edge consistently in the upper-middle sweet spot (like Spotlight),
+        // preventing vertical jump when opening collapsed vs expanded.
+        let preferredTopY = min(frame.maxY - 24, frame.midY + 185)
+        let y = max(frame.minY + 12, preferredTopY - height)
+        target.setFrame(NSRect(x: frame.midX - width / 2, y: y, width: width, height: height), display: true)
+        target.invalidateShadow()
         target.makeKeyAndOrderFront(nil)
     }
 
@@ -676,6 +681,7 @@ import Carbon
         let old = target.frame
         let y = max(bounds.minY + 12, min(old.maxY - newHeight, bounds.maxY - newHeight - 12))
         target.setFrame(NSRect(x: old.minX, y: y, width: old.width, height: newHeight), display: true)
+        target.invalidateShadow()
     }
 
     private func dismissPanel() {

@@ -5,12 +5,18 @@ import Carbon
 @MainActor final class LauncherViewController: NSViewController {
     static let panelSize = NSSize(width: 680, height: 420)
     private let model: LauncherModel
-    private let searchField = NSTextField()
-    private lazy var headerView = SearchHeaderView(symbolName: "magnifyingglass", searchField: searchField)
+    private let searchField = PanelSearchTextField()
+    private lazy var headerView = SearchHeaderView(
+        symbolName: "magnifyingglass",
+        searchField: searchField,
+        showsSettingsButton: true
+    )
     private let tableView = LauncherResultsTableView()
-    private let status = NSTextField(labelWithString: "")
-    private lazy var footerView = StatusFooterView(statusLabel: status)
+    private let status = PanelSecondaryLabel(text: "")
+    private lazy var footerView = StatusFooterView(statusLabel: status, showsSettingsHint: true)
     private let scrollView = NSScrollView()
+    private var scrollTopConstraint: NSLayoutConstraint?
+    private var scrollBottomConstraint: NSLayoutConstraint?
     private let iconCache = NSCache<NSURL, NSImage>()
     private var rendering = false
     var onDismiss: (() -> Void)?
@@ -32,19 +38,25 @@ import Carbon
         configureSearch()
         configureTable()
         status.setAccessibilityIdentifier("launcher.status")
-        headerView.badge.onTap = { [weak self] in self?.onSettings?() }
+        headerView.settingsButton.onTap = { [weak self] in self?.onSettings?() }
+        footerView.onSettingsTap = { [weak self] in self?.onSettings?() }
+        footerView.onDismissTap = { [weak self] in self?.onDismiss?() }
         [headerView, scrollView, footerView].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             effect.addSubview($0)
         }
+        let topConstraint = scrollView.topAnchor.constraint(equalTo: headerView.bottomAnchor)
+        let bottomConstraint = scrollView.bottomAnchor.constraint(equalTo: footerView.topAnchor)
+        scrollTopConstraint = topConstraint
+        scrollBottomConstraint = bottomConstraint
         NSLayoutConstraint.activate([
             headerView.topAnchor.constraint(equalTo: effect.topAnchor),
             headerView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             headerView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: headerView.bottomAnchor, constant: 6),
+            topConstraint,
             scrollView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: footerView.topAnchor, constant: -6),
+            bottomConstraint,
             footerView.leadingAnchor.constraint(equalTo: effect.leadingAnchor),
             footerView.trailingAnchor.constraint(equalTo: effect.trailingAnchor),
             footerView.bottomAnchor.constraint(equalTo: effect.bottomAnchor),
@@ -73,9 +85,18 @@ import Carbon
         tableView.doubleAction = #selector(execute)
     }
 
-    func focusSearchField(reset: Bool = true) {
+    func prepareForPresentation(reset: Bool = true) {
         _ = view
-        if reset { searchField.stringValue = ""; model.beginSession() }
+        if reset {
+            searchField.stringValue = ""
+            model.beginSession()
+        } else {
+            render()
+        }
+    }
+
+    func focusSearchField(reset: Bool = true) {
+        prepareForPresentation(reset: reset)
         view.window?.makeFirstResponder(searchField)
     }
 
@@ -83,16 +104,43 @@ import Carbon
         guard isViewLoaded else { return }
         rendering = true
         defer { rendering = false }
+
         searchField.isEditable = !model.isExecuting
         status.stringValue = model.isExecuting ? L10n.tr("launcher.executing") : model.snapshot.message
         updateHeaderBadge()
         tableView.reloadData()
-        scrollView.isHidden = model.snapshot.results.isEmpty
-        if let index = model.snapshot.results.firstIndex(where: { $0.id == model.selectedID }) {
+
+        let results = model.snapshot.results
+        let hasResults = !results.isEmpty
+        let hasStatusMessage = model.isExecuting
+            || !model.query.isEmpty
+            || (!model.snapshot.message.isEmpty && model.snapshot.message != SearchSnapshot.empty.message)
+        let showsFooter = hasResults || hasStatusMessage
+
+        scrollView.isHidden = !hasResults
+        scrollTopConstraint?.constant = hasResults ? PennyworthTheme.listVerticalPadding / 2 : 0
+        scrollBottomConstraint?.constant = hasResults ? -PennyworthTheme.listVerticalPadding / 2 : 0
+        headerView.showsBottomDivider = hasResults
+        footerView.showsTopDivider = showsFooter
+        footerView.setCollapsed(!showsFooter)
+
+        if let index = results.firstIndex(where: { $0.id == model.selectedID }) {
             tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
             tableView.scrollRowToVisible(index)
-        } else { tableView.deselectAll(nil) }
-        onHeightChanged?(PennyworthTheme.collapsedPanelHeight + CGFloat(min(model.snapshot.results.count, 7)) * PennyworthTheme.rowHeight)
+        } else {
+            tableView.deselectAll(nil)
+        }
+
+        let targetHeight: CGFloat
+        if hasResults {
+            targetHeight = PennyworthTheme.expandedChromeHeight
+                + CGFloat(min(results.count, 7)) * PennyworthTheme.rowHeight
+        } else if showsFooter {
+            targetHeight = PennyworthTheme.statusOnlyPanelHeight
+        } else {
+            targetHeight = PennyworthTheme.collapsedPanelHeight
+        }
+        onHeightChanged?(targetHeight)
     }
 
     @objc private func execute() { model.executeSelected() }
@@ -100,7 +148,8 @@ import Carbon
     private func updateHeaderBadge() {
         guard !model.query.isEmpty,
               let active = model.snapshot.results.first(where: { $0.id == model.selectedID }) ?? model.snapshot.results.first else {
-            headerView.badge.update(text: "⌘,", style: .neutral, accessibilityLabel: L10n.tr("menu.settings"))
+            headerView.badge.update(text: "", style: .accent)
+            headerView.settingsButton.isHidden = false
             return
         }
         let badgeText: String
@@ -113,10 +162,12 @@ import Carbon
                 : L10n.tr("launcher.badge.web")
         case .startScreenshot, .pinClipboardImage: badgeText = L10n.tr("launcher.badge.screenshot")
         case .openApplication:
-            headerView.badge.update(text: "⌘,", style: .neutral, accessibilityLabel: L10n.tr("menu.settings"))
+            headerView.badge.update(text: "", style: .accent)
+            headerView.settingsButton.isHidden = false
             return
         }
         headerView.badge.update(text: badgeText, style: .accent)
+        headerView.settingsButton.isHidden = true
     }
 }
 

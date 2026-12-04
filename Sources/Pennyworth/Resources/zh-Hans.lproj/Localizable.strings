@@ -15,7 +15,8 @@
 "launcher.results_accessibility" = "搜索结果";
 "launcher.executing" = "正在执行…";
 "launcher.empty" = "输入应用名称，或按空格搜索文件";
-"launcher.help" = "↑↓ 选择 · ↵ 打开 · bm 搜书签 · 空格搜文件 · ⌘, 设置";
+"launcher.help" = "↑↓ 选择 · bm 书签 · 空格 搜文件";
+"launcher.footer.settings" = "设置";
 "launcher.bookmarks_disabled" = "书签搜索未启用，请在设置的网页书签中启用并导入";
 "launcher.bookmarks_empty" = "没有匹配书签，请检查来源选择或在设置中导入 / 刷新";
 "launcher.bookmarks_help" = "最多显示 50 项 · ↵ 使用默认浏览器打开";
@@ -102,7 +103,7 @@
 "clipboard.image_preview" = "剪贴板图片预览";
 "clipboard.empty" = "暂无剪贴板历史";
 "clipboard.no_matches" = "没有匹配的剪贴板记录";
-"clipboard.help" = "↑↓ 选择 · ↵ 恢复到剪贴板 · Esc 关闭";
+"clipboard.help" = "↑↓ 选择 · ↵ 恢复到剪贴板";
 "clipboard.characters" = "%d 个字符 · %@";
 "clipboard.error.read_image" = "无法读取剪贴板图片";
 "clipboard.error.save_image" = "无法保存剪贴板图片";

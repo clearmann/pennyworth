@@ -15,7 +15,8 @@
 "launcher.results_accessibility" = "Search Results";
 "launcher.executing" = "Executing…";
 "launcher.empty" = "Enter an app name, or press Space to search files";
-"launcher.help" = "↑↓ Select · ↵ Open · bm Bookmarks · Space Files · ⌘, Settings";
+"launcher.help" = "↑↓ Select · bm Bookmarks · Space Files";
+"launcher.footer.settings" = "Settings";
 "launcher.bookmarks_disabled" = "Bookmark search is disabled. Enable it and import bookmarks in Settings → Web Bookmarks";
 "launcher.bookmarks_empty" = "No matching bookmarks. Check selected sources or import/refresh them in Settings";
 "launcher.bookmarks_help" = "Up to 50 results · ↵ Open in default browser";
@@ -102,7 +103,7 @@
 "clipboard.image_preview" = "Clipboard Image Preview";
 "clipboard.empty" = "No clipboard history";
 "clipboard.no_matches" = "No matching clipboard entries";
-"clipboard.help" = "↑↓ Select · ↵ Restore to Clipboard · Esc Close";
+"clipboard.help" = "↑↓ Select · ↵ Restore to Clipboard";
 "clipboard.characters" = "%d characters · %@";
 "clipboard.error.read_image" = "Unable to read clipboard image";
 "clipboard.error.save_image" = "Unable to save clipboard image";

@@ -16,10 +16,15 @@ final class LauncherPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         isMovableByWindowBackground = true
         hidesOnDeactivate = false
-        // Transparent window + rounded vibrancy view inside = Alfred look.
+        // Transparent window + masked continuous vibrancy view inside = Spotlight look.
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(frameRect, display: flag)
+        invalidateShadow()
     }
 
     // Borderless windows refuse key status by default; we need it for typing.

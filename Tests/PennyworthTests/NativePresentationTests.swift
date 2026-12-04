@@ -16,10 +16,10 @@ final class NativePresentationTests: XCTestCase {
         controller.focusSearchField()
         let scroll = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? NSScrollView }.first)
         XCTAssertTrue(scroll.isHidden)
-        XCTAssertEqual(height, 106)
+        XCTAssertEqual(height, PennyworthTheme.collapsedPanelHeight)
         model.updateQuery("=23*17")
         XCTAssertFalse(scroll.isHidden)
-        XCTAssertEqual(height, 162)
+        XCTAssertEqual(height, PennyworthTheme.expandedChromeHeight + PennyworthTheme.rowHeight)
     }
 
     @MainActor func testSearchViewPresentsResultsAndKeyboardActions() throws {
