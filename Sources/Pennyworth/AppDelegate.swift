@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let appVersion: AppVersion = .current
     private let settings: SettingsStore
     private let usage: UsageStore
     private let bookmarks: BookmarkStore
@@ -174,7 +175,7 @@ import Carbon
     private func configureMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: "Pennyworth")
-        item.button?.toolTip = "Pennyworth"
+        item.button?.toolTip = appVersion.statusToolTip
         if let button = item.button {
             let dropView = StatusBarDropView(frame: button.bounds)
             dropView.autoresizingMask = [.width, .height]
@@ -221,6 +222,7 @@ import Carbon
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.tr("menu.settings"), action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: L10n.tr("menu.refresh_apps"), action: #selector(refreshApplications), keyEquivalent: "")
+        menu.addItem(withTitle: appVersion.aboutMenuTitle, action: #selector(showAboutPanel), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.tr("menu.quit"), action: #selector(quit), keyEquivalent: "q")
         menu.items.filter { $0.action != nil }.forEach { $0.target = self }
@@ -531,7 +533,7 @@ import Carbon
         switch state {
         case .idle:
             button.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: "Pennyworth")
-            button.toolTip = "Pennyworth"
+            button.toolTip = appVersion.statusToolTip
         case .dragHover:
             button.image = NSImage(systemSymbolName: "icloud.and.arrow.up.fill", accessibilityDescription: L10n.tr("image_upload.status.drop_hint"))
             button.toolTip = L10n.tr("image_upload.status.drop_hint")
@@ -751,7 +753,8 @@ import Carbon
                         config: config,
                         apiKeyOverride: keyOverride
                     )
-                }
+                },
+                appVersion: appVersion
             ) { [weak self] value in
                 try self?.applySettings(value)
             }
@@ -861,6 +864,10 @@ import Carbon
             self.preferences?.reloadApplications(apps)
             self.scanTask = nil
         }
+    }
+
+    @objc private func showAboutPanel() {
+        presentSettings(initialPage: L10n.tr("settings.page.about"))
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

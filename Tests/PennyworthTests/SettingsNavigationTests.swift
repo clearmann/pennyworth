@@ -257,7 +257,8 @@ final class SettingsNavigationTests: XCTestCase {
             applicationsProvider: { apps },
             mousePermissionProvider: { (.active, true) },
             imageUploadSecretStore: secretStore,
-            uploadHistoryProvider: { history }
+            uploadHistoryProvider: { history },
+            appVersion: AppVersion(shortVersion: "0.3.0")
         ) { try store.save($0) }
         controller.window?.animationBehavior = .none
         controller.showWindow(nil)
@@ -300,6 +301,10 @@ final class SettingsNavigationTests: XCTestCase {
             uploadView.selectTab(.history)
             try capture("09-image-upload-history-light.png", appearance: .aqua)
         }
+
+        controller.selectPage("关于")
+        try capture("11-about-light.png", appearance: .aqua)
+        try capture("12-about-dark.png", appearance: .darkAqua)
 
         // Capture the Add App Shortcut sheet directly!
         controller.selectPage("应用快捷键")

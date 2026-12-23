@@ -44,11 +44,25 @@ cp "$BINARY_PATH" "$APP_BUNDLE/Contents/MacOS/Pennyworth"
 cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
 cp -R "$RESOURCE_BUNDLE" "$APP_BUNDLE/Contents/Resources/"
 
-if [[ -n "${APP_VERSION:-}" ]]; then
-    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$APP_BUNDLE/Contents/Info.plist"
+RESOLVED_VERSION="${APP_VERSION:-}"
+if [[ -z "$RESOLVED_VERSION" && ( -d "$PWD/.git" || -f "$PWD/.git" ) ]]; then
+    if GIT_DESCRIBE="$(git -C "$PWD" describe --tags --match 'v*' 2>/dev/null)"; then
+        RESOLVED_VERSION="${GIT_DESCRIBE#v}"
+    fi
 fi
-if [[ -n "${APP_BUILD:-}" ]]; then
-    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD" "$APP_BUNDLE/Contents/Info.plist"
+
+RESOLVED_BUILD="${APP_BUILD:-}"
+if [[ -z "$RESOLVED_BUILD" && ( -d "$PWD/.git" || -f "$PWD/.git" ) ]]; then
+    if GIT_COMMIT_COUNT="$(git -C "$PWD" rev-list --count HEAD 2>/dev/null)"; then
+        RESOLVED_BUILD="$GIT_COMMIT_COUNT"
+    fi
+fi
+
+if [[ -n "$RESOLVED_VERSION" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $RESOLVED_VERSION" "$APP_BUNDLE/Contents/Info.plist"
+fi
+if [[ -n "$RESOLVED_BUILD" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $RESOLVED_BUILD" "$APP_BUNDLE/Contents/Info.plist"
 fi
 
 # Default ad-hoc signing cannot guarantee TCC permissions survive rebuilds.

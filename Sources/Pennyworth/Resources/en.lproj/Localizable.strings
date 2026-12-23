@@ -669,3 +669,22 @@
 "image_upload.compress_subtitle" = "Keep 100% for lossless original upload, or lower to reduce file size";
 "image_upload.history.copied_feedback" = "Link copied to clipboard.";
 
+"menu.about_version" = "About Pennyworth (%@)";
+"version.development" = "Dev";
+"settings.page.about" = "About";
+"settings.about.description" = "View current version and open-source project links.";
+"settings.about.section.version" = "Version";
+"settings.about.section.project" = "Open Source";
+"settings.about.tagline" = "A native, lightweight, keyboard-first macOS launcher";
+"settings.about.copy_version" = "Copy Version";
+"settings.about.copied_feedback" = "Version copied to clipboard.";
+"settings.about.github_title" = "GitHub Repository";
+"settings.about.open_github" = "Open Repository";
+"settings.about.releases_title" = "Releases";
+"settings.about.releases_subtitle" = "View changelogs and download the latest release";
+"settings.about.open_releases" = "View Releases";
+"settings.about.issues_title" = "Issues & Feedback";
+"settings.about.issues_subtitle" = "Report a bug or suggest a feature on GitHub";
+"settings.about.open_issues" = "Open Issues";
+"settings.about.copyright" = "Copyright © 2026 clearmann · MIT License";
+

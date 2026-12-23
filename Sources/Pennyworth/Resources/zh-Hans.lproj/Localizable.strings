@@ -669,3 +669,22 @@
 "image_upload.compress_subtitle" = "设为 100% 时保持原图上传，调低可显著减小体积";
 "image_upload.history.copied_feedback" = "已复制链接到剪贴板。";
 
+"menu.about_version" = "关于 Pennyworth（%@）";
+"version.development" = "开发版";
+"settings.page.about" = "关于";
+"settings.about.description" = "查看当前版本与开源仓库信息。";
+"settings.about.section.version" = "版本信息";
+"settings.about.section.project" = "开源项目";
+"settings.about.tagline" = "原生、轻量、键盘优先的 macOS 效率启动器";
+"settings.about.copy_version" = "复制版本号";
+"settings.about.copied_feedback" = "已复制版本号到剪贴板。";
+"settings.about.github_title" = "GitHub 仓库";
+"settings.about.open_github" = "打开仓库";
+"settings.about.releases_title" = "发行版本";
+"settings.about.releases_subtitle" = "查看更新日志并下载最新安装包";
+"settings.about.open_releases" = "查看发布";
+"settings.about.issues_title" = "问题反馈";
+"settings.about.issues_subtitle" = "在 GitHub 提交 Bug 报告或功能建议";
+"settings.about.open_issues" = "提交反馈";
+"settings.about.copyright" = "Copyright © 2026 clearmann · MIT License";
+

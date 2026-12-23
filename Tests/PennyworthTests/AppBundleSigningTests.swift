@@ -145,6 +145,74 @@ final class AppBundleSigningTests: XCTestCase {
         XCTAssertEqual(sourceVersion.output.trimmingCharacters(in: .whitespacesAndNewlines), "0.1.0")
     }
 
+    func testLocalBuildAutoResolvesVersionAndBuildFromGitTagsWithoutMutatingSourcePlist() throws {
+        let directory = try makeFixture()
+        XCTAssertEqual(try run("/usr/bin/git", ["init"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["config", "user.email", "test@example.com"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["config", "user.name", "Test"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["add", "Info.plist", "build.sh"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["commit", "-m", "initial"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["tag", "v0.3.0"], in: directory).status, 0)
+
+        let bundledPlist = directory.appendingPathComponent("Pennyworth.app/Contents/Info.plist").path
+        let sourcePlist = directory.appendingPathComponent("Info.plist").path
+
+        // Exact tag build uses stripped tag version and commit count automatically.
+        let taggedBuild = try run("/bin/bash", ["build.sh"], in: directory)
+        XCTAssertEqual(taggedBuild.status, 0, taggedBuild.output)
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", bundledPlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "0.3.0"
+        )
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", bundledPlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "1"
+        )
+
+        // Commit ahead of tag resolves to git-describe string and incremented commit count.
+        try Data("change\n".utf8).write(to: directory.appendingPathComponent("note.txt"))
+        XCTAssertEqual(try run("/usr/bin/git", ["add", "note.txt"], in: directory).status, 0)
+        XCTAssertEqual(try run("/usr/bin/git", ["commit", "-m", "post-tag"], in: directory).status, 0)
+
+        let devBuild = try run("/bin/bash", ["build.sh"], in: directory)
+        XCTAssertEqual(devBuild.status, 0, devBuild.output)
+        let devVersion = try run(
+            "/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", bundledPlist], in: directory
+        ).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertTrue(devVersion.hasPrefix("0.3.0-1-g"), devVersion)
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", bundledPlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "2"
+        )
+
+        // Explicit env vars override git metadata.
+        let overrideBuild = try run(
+            "/bin/bash", ["build.sh"], in: directory,
+            environment: ["APP_VERSION": "9.9.9", "APP_BUILD": "99"]
+        )
+        XCTAssertEqual(overrideBuild.status, 0, overrideBuild.output)
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", bundledPlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "9.9.9"
+        )
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleVersion", bundledPlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "99"
+        )
+
+        // Source Info.plist remains untouched throughout.
+        XCTAssertEqual(
+            try run("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", sourcePlist], in: directory)
+                .output.trimmingCharacters(in: .whitespacesAndNewlines),
+            "0.1.0"
+        )
+    }
+
     private func makeFixture() throws -> URL {
         let manager = FileManager.default
         let directory = manager.temporaryDirectory.appendingPathComponent("PennyworthSigningTests-\(UUID().uuidString)")

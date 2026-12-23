@@ -16,6 +16,7 @@ extension SettingsWindowController {
         buildMousePage()
         buildImageUploadPage()
         buildTranslationPage()
+        buildAboutPage()
     }
 
     private func buildGeneralPage() {
@@ -312,6 +313,101 @@ extension SettingsWindowController {
             L10n.tr("settings.page.translation"),
             description: L10n.tr("settings.translation.description"),
             sections: [translationSettings]
+        )
+    }
+
+    private func buildAboutPage() {
+        let appBadge = SettingsIconBadgeView(
+            symbolName: "magnifyingglass",
+            accented: true,
+            size: 36,
+            pointSize: 16
+        )
+        let heroVersionBadge = SettingsBadgeLabel(
+            text: appVersion.displayVersion,
+            tone: .accent,
+            monospaced: true
+        )
+        heroVersionBadge.setAccessibilityIdentifier("settings.about.version_badge")
+
+        let copyVersionButton = SettingsStyle.makeButton(
+            title: L10n.tr("settings.about.copy_version"),
+            symbolName: "doc.on.doc",
+            primary: false,
+            target: self,
+            action: #selector(copyVersionInfo)
+        )
+        copyVersionButton.setAccessibilityIdentifier("settings.about.copy_version")
+
+        let versionSection = SettingsSectionView(
+            title: L10n.tr("settings.about.section.version"),
+            rows: [
+                SettingsRowView(
+                    title: appVersion.appName,
+                    subtitle: L10n.tr("settings.about.tagline"),
+                    leadingView: appBadge,
+                    trailingViews: [copyVersionButton],
+                    titleBadges: [heroVersionBadge]
+                ),
+            ]
+        )
+
+        let openRepoButton = SettingsStyle.makeButton(
+            title: L10n.tr("settings.about.open_github"),
+            symbolName: "arrow.up.right",
+            primary: false,
+            target: self,
+            action: #selector(openGitHubRepository)
+        )
+        openRepoButton.setAccessibilityIdentifier("settings.about.open_github")
+
+        let openReleasesButton = SettingsStyle.makeButton(
+            title: L10n.tr("settings.about.open_releases"),
+            symbolName: "arrow.up.right",
+            primary: false,
+            target: self,
+            action: #selector(openGitHubReleases)
+        )
+        openReleasesButton.setAccessibilityIdentifier("settings.about.open_releases")
+
+        let openIssuesButton = SettingsStyle.makeButton(
+            title: L10n.tr("settings.about.open_issues"),
+            symbolName: "arrow.up.right",
+            primary: false,
+            target: self,
+            action: #selector(openGitHubIssues)
+        )
+        openIssuesButton.setAccessibilityIdentifier("settings.about.open_issues")
+
+        let linksSection = SettingsSectionView(
+            title: L10n.tr("settings.about.section.project"),
+            rows: [
+                SettingsRowView(
+                    title: L10n.tr("settings.about.github_title"),
+                    subtitle: AppVersion.repositoryURL.absoluteString,
+                    leadingView: SettingsIconBadgeView(symbolName: "chevron.left.forwardslash.chevron.right"),
+                    trailingViews: [openRepoButton]
+                ),
+                SettingsRowView(
+                    title: L10n.tr("settings.about.releases_title"),
+                    subtitle: L10n.tr("settings.about.releases_subtitle"),
+                    leadingView: SettingsIconBadgeView(symbolName: "shippingbox"),
+                    trailingViews: [openReleasesButton]
+                ),
+                SettingsRowView(
+                    title: L10n.tr("settings.about.issues_title"),
+                    subtitle: L10n.tr("settings.about.issues_subtitle"),
+                    leadingView: SettingsIconBadgeView(symbolName: "exclamationmark.bubble"),
+                    trailingViews: [openIssuesButton]
+                ),
+            ],
+            footer: L10n.tr("settings.about.copyright")
+        )
+
+        addPage(
+            L10n.tr("settings.page.about"),
+            description: L10n.tr("settings.about.description"),
+            sections: [versionSection, linksSection]
         )
     }
 

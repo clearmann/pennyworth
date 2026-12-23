@@ -26,8 +26,10 @@ import AppKit
         ]),
     ]
 
+    private static let sidebarFooterItem: (key: String, symbol: String) = ("about", "info.circle")
+
     static var pageTitles: [String] {
-        sidebarGroups.flatMap(\.items).map { L10n.tr("settings.page.\($0.key)") }
+        (sidebarGroups.flatMap(\.items) + [sidebarFooterItem]).map { L10n.tr("settings.page.\($0.key)") }
     }
 
     private let store: SettingsStore
@@ -43,6 +45,9 @@ import AppKit
     private let onCopyUploadHistory: (UploadHistoryItem) -> Void
     private let onClearUploadHistory: () -> Void
     private let onTestTranslationConnection: ((OpenAITranslationConfig, String?) async throws -> (output: String, latencyMs: Int))?
+    let appVersion: AppVersion
+    private let copyToPasteboard: (String) -> Void
+    private let openURL: (URL) -> Bool
     private let apply: (LauncherSettings) throws -> Void
 
     private var activeSettings: LauncherSettings
@@ -85,6 +90,13 @@ import AppKit
          onClearUploadHistory: @escaping () -> Void = {},
          translationSecretStore: TranslationSecretStoring = KeychainTranslationSecretStore(),
          onTestTranslationConnection: ((OpenAITranslationConfig, String?) async throws -> (output: String, latencyMs: Int))? = nil,
+         appVersion: AppVersion = .current,
+         copyToPasteboard: @escaping (String) -> Void = { text in
+             let pasteboard = NSPasteboard.general
+             pasteboard.clearContents()
+             pasteboard.setString(text, forType: .string)
+         },
+         openURL: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) },
          apply: @escaping (LauncherSettings) throws -> Void) {
         self.store = store
         self.usage = usage
@@ -99,6 +111,9 @@ import AppKit
         self.onCopyUploadHistory = onCopyUploadHistory
         self.onClearUploadHistory = onClearUploadHistory
         self.onTestTranslationConnection = onTestTranslationConnection
+        self.appVersion = appVersion
+        self.copyToPasteboard = copyToPasteboard
+        self.openURL = openURL
         self.imageUploadSettings = ImageUploadSettingsView(secretStore: imageUploadSecretStore)
         self.translationSettings = TranslationSettingsView(secretStore: translationSecretStore)
         self.apply = apply
@@ -309,11 +324,33 @@ import AppKit
             }
         }
 
+        let footerDivider = SettingsHairlineView()
+        let aboutTitle = L10n.tr("settings.page.\(Self.sidebarFooterItem.key)")
+        let aboutButton = SettingsSidebarItemView(
+            title: aboutTitle,
+            symbolName: Self.sidebarFooterItem.symbol,
+            target: self,
+            action: #selector(navigate(_:))
+        )
+        aboutButton.setAccessibilityIdentifier("settings.sidebar.about")
+        navigation.append(aboutButton)
+
         sidebar.addSubview(navStack)
+        sidebar.addSubview(footerDivider)
+        sidebar.addSubview(aboutButton)
         NSLayoutConstraint.activate([
             navStack.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12),
             navStack.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -12),
             navStack.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: SettingsStyle.sidebarTopInset),
+
+            footerDivider.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 14),
+            footerDivider.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -14),
+            footerDivider.topAnchor.constraint(greaterThanOrEqualTo: navStack.bottomAnchor, constant: 10),
+            footerDivider.bottomAnchor.constraint(equalTo: aboutButton.topAnchor, constant: -8),
+
+            aboutButton.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12),
+            aboutButton.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -12),
+            aboutButton.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor, constant: -12),
         ])
         return sidebar
     }
@@ -552,6 +589,31 @@ import AppKit
     @objc func clearHistory() {
         usage.clear()
         statusBanner.show(L10n.tr("settings.usage_cleared"), level: .success)
+    }
+
+    @objc func copyVersionInfo() {
+        copyToPasteboard(appVersion.statusToolTip)
+        statusBanner.show(L10n.tr("settings.about.copied_feedback"), level: .success)
+    }
+
+    @objc func openGitHubRepository() {
+        openExternalURL(AppVersion.repositoryURL)
+    }
+
+    @objc func openGitHubReleases() {
+        openExternalURL(AppVersion.releasesURL)
+    }
+
+    @objc func openGitHubIssues() {
+        openExternalURL(AppVersion.issuesURL)
+    }
+
+    private func openExternalURL(_ url: URL) {
+        if openURL(url) {
+            statusBanner.clear()
+        } else {
+            statusBanner.show(L10n.tr("action.error.invalid_url"), level: .error)
+        }
     }
 
     @objc func addDirectory() {
